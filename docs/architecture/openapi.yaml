@@ -1,0 +1,1314 @@
+
+openapi: 3.0.3
+
+info:
+  title: SafeCity API
+  version: 1.0.0
+  description: >
+    Contrato preliminar de la API REST para la plataforma
+    de reportes ciudadanos SafeCity. MVP académico desarrollado en Riwi.
+
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Servidor local de desarrollo
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Health
+    description: Verificación de disponibilidad de la API.
+  - name: Auth
+    description: Registro y autenticación de usuarios.
+  - name: Users
+    description: Gestión de perfiles y usuarios.
+  - name: Categories
+    description: Gestión de categorías de problemas urbanos.
+  - name: Reports
+    description: Creación, seguimiento y gestión de reportes ciudadanos.
+  - name: Evidence
+    description: Gestión de evidencias fotográficas.
+  - name: Notifications
+    description: Gestión de notificaciones internas.
+  - name: Statistics
+    description: Indicadores y estadísticas de reportes urbanos.
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Verificar disponibilidad de la API
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: API disponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Registrar ciudadano
+      operationId: registerUser
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDto'
+      responses:
+        '201':
+          description: Usuario registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesión
+      operationId: loginUser
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDto'
+      responses:
+        '200':
+          description: Autenticación exitosa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Consultar perfil autenticado
+      operationId: getCurrentUser
+      responses:
+        '200':
+          description: Perfil del usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /users/operators:
+    get:
+      tags: [Users]
+      summary: Consultar operadores activos
+      operationId: getOperators
+      x-roles: [operator, admin]
+      responses:
+        '200':
+          description: Operadores disponibles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Operator'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /categories:
+    get:
+      tags: [Categories]
+      summary: Consultar categorías activas
+      operationId: getCategories
+      responses:
+        '200':
+          description: Listado de categorías
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [Categories]
+      summary: Crear categoría
+      operationId: createCategory
+      x-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCategoryDto'
+      responses:
+        '201':
+          description: Categoría creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /categories/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    get:
+      tags: [Categories]
+      summary: Consultar categoría
+      operationId: getCategory
+      responses:
+        '200':
+          description: Categoría encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags: [Categories]
+      summary: Actualizar categoría
+      operationId: updateCategory
+      x-roles: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCategoryDto'
+      responses:
+        '200':
+          description: Categoría actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /reports:
+    post:
+      tags: [Reports]
+      summary: Crear reporte ciudadano
+      operationId: createReport
+      x-roles: [citizen]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReportDto'
+      responses:
+        '201':
+          description: Reporte creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    get:
+      tags: [Reports]
+      summary: Consultar reportes para gestión
+      operationId: getReports
+      x-roles: [operator, admin]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/StatusFilter'
+        - $ref: '#/components/parameters/PriorityFilter'
+        - $ref: '#/components/parameters/CategoryFilter'
+        - $ref: '#/components/parameters/ZoneFilter'
+        - $ref: '#/components/parameters/FromDate'
+        - $ref: '#/components/parameters/ToDate'
+      responses:
+        '200':
+          description: Reportes paginados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReports'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /reports/me:
+    get:
+      tags: [Reports]
+      summary: Consultar reportes propios
+      operationId: getMyReports
+      x-roles: [citizen]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/StatusFilter'
+        - $ref: '#/components/parameters/CategoryFilter'
+      responses:
+        '200':
+          description: Reportes del ciudadano autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReports'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /reports/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    get:
+      tags: [Reports]
+      summary: Consultar detalle del reporte
+      operationId: getReport
+      description: Requiere propiedad del reporte o permisos de gestión.
+      responses:
+        '200':
+          description: Reporte encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags: [Reports]
+      summary: Actualizar reporte propio
+      operationId: updateReport
+      x-roles: [citizen]
+      description: Solo el propietario puede editar un reporte en estado pending.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReportDto'
+      responses:
+        '200':
+          description: Reporte actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /reports/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    patch:
+      tags: [Reports]
+      summary: Cambiar estado del reporte
+      operationId: changeReportStatus
+      x-roles: [operator, admin]
+      description: Valida transición, permisos y requisitos de resolución.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeReportStatusDto'
+      responses:
+        '200':
+          description: Estado actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /reports/{id}/priority:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    patch:
+      tags: [Reports]
+      summary: Cambiar prioridad
+      operationId: updateReportPriority
+      x-roles: [operator, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReportPriorityDto'
+      responses:
+        '200':
+          description: Prioridad actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /reports/{id}/assignments:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Reports]
+      summary: Asignar operador responsable
+      operationId: assignReport
+      x-roles: [operator, admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignReportDto'
+      responses:
+        '201':
+          description: Asignación creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportAssignment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /reports/{id}/history:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    get:
+      tags: [Reports]
+      summary: Consultar historial del reporte
+      operationId: getReportHistory
+      description: Requiere propiedad o permisos de gestión.
+      responses:
+        '200':
+          description: Historial de estados
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReportHistory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /reports/{id}/evidence:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    post:
+      tags: [Evidence]
+      summary: Cargar evidencia fotográfica
+      operationId: uploadEvidence
+      description: >
+        JPEG, PNG o WebP. Máximo propuesto de 5 MB.
+        Requiere propiedad o permisos de gestión.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, type]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                type:
+                  $ref: '#/components/schemas/EvidenceType'
+      responses:
+        '201':
+          description: Evidencia almacenada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evidence'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Archivo demasiado grande
+        '415':
+          description: Formato no permitido
+
+    get:
+      tags: [Evidence]
+      summary: Consultar evidencias del reporte
+      operationId: getReportEvidence
+      description: Requiere propiedad o permisos de gestión.
+      responses:
+        '200':
+          description: Evidencias disponibles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Evidence'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: Consultar notificaciones propias
+      operationId: getNotifications
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: isRead
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Notificaciones paginadas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNotifications'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /notifications/{id}/read:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+
+    patch:
+      tags: [Notifications]
+      summary: Marcar notificación como leída
+      operationId: markNotificationAsRead
+      description: Operación idempotente para notificaciones propias.
+      responses:
+        '200':
+          description: Notificación actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /statistics/summary:
+    get:
+      tags: [Statistics]
+      summary: Consultar indicadores generales
+      operationId: getStatisticsSummary
+      x-roles: [operator, admin]
+      parameters:
+        - $ref: '#/components/parameters/FromDate'
+        - $ref: '#/components/parameters/ToDate'
+        - $ref: '#/components/parameters/CategoryFilter'
+        - $ref: '#/components/parameters/ZoneFilter'
+      responses:
+        '200':
+          description: Indicadores del sistema
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatisticsSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /statistics/by-status:
+    get:
+      tags: [Statistics]
+      summary: Consultar reportes agrupados por estado
+      operationId: getStatisticsByStatus
+      x-roles: [operator, admin]
+      parameters:
+        - $ref: '#/components/parameters/FromDate'
+        - $ref: '#/components/parameters/ToDate'
+        - $ref: '#/components/parameters/CategoryFilter'
+        - $ref: '#/components/parameters/ZoneFilter'
+      responses:
+        '200':
+          description: Indicadores por estado
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StatusStatistic'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /statistics/by-category:
+    get:
+      tags: [Statistics]
+      summary: Consultar reportes agrupados por categoría
+      operationId: getStatisticsByCategory
+      x-roles: [operator, admin]
+      parameters:
+        - $ref: '#/components/parameters/FromDate'
+        - $ref: '#/components/parameters/ToDate'
+        - $ref: '#/components/parameters/CategoryFilter'
+        - $ref: '#/components/parameters/ZoneFilter'
+      responses:
+        '200':
+          description: Indicadores por categoría
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryStatistic'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /statistics/by-zone:
+    get:
+      tags: [Statistics]
+      summary: Consultar reportes agrupados por zona
+      operationId: getStatisticsByZone
+      x-roles: [operator, admin]
+      parameters:
+        - $ref: '#/components/parameters/FromDate'
+        - $ref: '#/components/parameters/ToDate'
+        - $ref: '#/components/parameters/CategoryFilter'
+        - $ref: '#/components/parameters/ZoneFilter'
+      responses:
+        '200':
+          description: Indicadores por zona
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ZoneStatistic'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+    StatusFilter:
+      name: status
+      in: query
+      schema:
+        $ref: '#/components/schemas/ReportStatus'
+
+    PriorityFilter:
+      name: priority
+      in: query
+      schema:
+        $ref: '#/components/schemas/ReportPriority'
+
+    CategoryFilter:
+      name: categoryId
+      in: query
+      schema:
+        type: string
+        format: uuid
+
+    ZoneFilter:
+      name: zone
+      in: query
+      description: Pendiente de aprobación del modelo de zonas.
+      schema:
+        type: string
+
+    FromDate:
+      name: fromDate
+      in: query
+      schema:
+        type: string
+        format: date-time
+
+    ToDate:
+      name: toDate
+      in: query
+      schema:
+        type: string
+        format: date-time
+
+  responses:
+    BadRequest:
+      description: Datos de entrada inválidos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Unauthorized:
+      description: Autenticación ausente o inválida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Forbidden:
+      description: Permisos insuficientes
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Conflict:
+      description: Conflicto con las reglas de negocio
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    Role:
+      type: string
+      enum: [citizen, operator, admin]
+
+    ReportStatus:
+      type: string
+      enum:
+        - pending
+        - in_review
+        - assigned
+        - in_progress
+        - resolved
+        - rejected
+        - closed
+
+    ReportPriority:
+      type: string
+      enum: [low, medium, high, critical]
+
+    EvidenceType:
+      type: string
+      enum: [initial, resolution]
+
+    Health:
+      type: object
+      required: [status, service, timestamp, uptime]
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: safecity-api
+        timestamp:
+          type: string
+          format: date-time
+        uptime:
+          type: number
+          minimum: 0
+
+    RegisterDto:
+      type: object
+      additionalProperties: false
+      required: [fullName, email, password]
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 150
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+          writeOnly: true
+          description: Máximo de 72 bytes UTF-8 si se utiliza bcrypt.
+
+    LoginDto:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          writeOnly: true
+
+    TokenResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: integer
+          example: 3600
+
+    User:
+      type: object
+      required: [id, fullName, email, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+
+    Operator:
+      type: object
+      required: [id, fullName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+
+    CreateCategoryDto:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code:
+          type: string
+          pattern: '^[a-z][a-z0-9_]*$'
+          maxLength: 50
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+
+    UpdateCategoryDto:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+        isActive:
+          type: boolean
+
+    Category:
+      type: object
+      required: [id, code, name, isActive]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+
+    CreateReportDto:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - description
+        - categoryId
+        - latitude
+        - longitude
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 150
+        description:
+          type: string
+          minLength: 10
+          maxLength: 2000
+        categoryId:
+          type: string
+          format: uuid
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        addressReference:
+          type: string
+          maxLength: 255
+
+    UpdateReportDto:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 150
+        description:
+          type: string
+          minLength: 10
+          maxLength: 2000
+        categoryId:
+          type: string
+          format: uuid
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        addressReference:
+          type: string
+          maxLength: 255
+
+    ChangeReportStatusDto:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        comment:
+          type: string
+          description: Obligatorio cuando el estado es rejected.
+
+    UpdateReportPriorityDto:
+      type: object
+      additionalProperties: false
+      required: [priority]
+      properties:
+        priority:
+          $ref: '#/components/schemas/ReportPriority'
+
+    AssignReportDto:
+      type: object
+      additionalProperties: false
+      required: [operatorId]
+      properties:
+        operatorId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+
+    Report:
+      type: object
+      required:
+        - id
+        - trackingCode
+        - title
+        - description
+        - categoryId
+        - status
+        - priority
+        - latitude
+        - longitude
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        trackingCode:
+          type: string
+          example: SC-2026-00001
+        title:
+          type: string
+        description:
+          type: string
+        categoryId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        priority:
+          $ref: '#/components/schemas/ReportPriority'
+        latitude:
+          type: number
+        longitude:
+          type: number
+        addressReference:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ReportAssignment:
+      type: object
+      required: [id, reportId, operatorId, assignedAt, isActive]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reportId:
+          type: string
+          format: uuid
+        operatorId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        assignedAt:
+          type: string
+          format: date-time
+
+    ReportHistory:
+      type: object
+      required: [newStatus, createdAt]
+      properties:
+        previousStatus:
+          type: string
+          nullable: true
+          enum:
+            - pending
+            - in_review
+            - assigned
+            - in_progress
+            - resolved
+            - rejected
+            - closed
+            - null
+        newStatus:
+          $ref: '#/components/schemas/ReportStatus'
+        comment:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    Evidence:
+      type: object
+      required: [id, reportId, fileUrl, type, mimeType, fileSizeBytes, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reportId:
+          type: string
+          format: uuid
+        fileUrl:
+          type: string
+          format: uri
+        type:
+          $ref: '#/components/schemas/EvidenceType'
+        mimeType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp]
+        fileSizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 5242880
+        createdAt:
+          type: string
+          format: date-time
+
+    Notification:
+      type: object
+      required: [id, reportId, title, message, isRead, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reportId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        message:
+          type: string
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    PaginationMeta:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+
+    PaginatedReports:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Report'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    PaginatedNotifications:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    StatisticsSummary:
+      type: object
+      required:
+        - totalReports
+        - pendingReports
+        - activeReports
+        - resolvedReports
+        - rejectedReports
+      properties:
+        totalReports:
+          type: integer
+          minimum: 0
+        pendingReports:
+          type: integer
+          minimum: 0
+        activeReports:
+          type: integer
+          minimum: 0
+        resolvedReports:
+          type: integer
+          minimum: 0
+        rejectedReports:
+          type: integer
+          minimum: 0
+
+    StatusStatistic:
+      type: object
+      required: [status, total]
+      properties:
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        total:
+          type: integer
+          minimum: 0
+
+    CategoryStatistic:
+      type: object
+      required: [categoryId, categoryName, total]
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        categoryName:
+          type: string
+        total:
+          type: integer
+          minimum: 0
+
+    ZoneStatistic:
+      type: object
+      required: [zone, total]
+      properties:
+        zone:
+          type: string
+        total:
+          type: integer
+          minimum: 0
+
+    ErrorResponse:
+      type: object
+      required: [statusCode, message, timestamp, path]
+      properties:
+        statusCode:
+          type: integer
+        message:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+        error:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        path:
+          type: string
