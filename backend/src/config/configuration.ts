@@ -6,4 +6,12 @@ export default () => ({
     prefix: process.env.API_PREFIX,
     corsOrigin: process.env.CORS_ORIGIN,
   },
+
+  database: {
+    host: process.env.DATABASE_HOST,
+    port: Number(process.env.DATABASE_PORT),
+    name: process.env.DATABASE_NAME,
+    username: process.env.DATABASE_USER,
+    password: process.env.DATABASE_PASSWORD,
+  },
 });

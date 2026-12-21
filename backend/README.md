@@ -1,53 +1,31 @@
-
 # SafeCity API
 
-Backend de SafeCity, una plataforma de reportes ciudadanos desarrollada como proyecto integrador de Riwi.
+Backend de SafeCity, plataforma de reportes ciudadanos para Barranquilla desarrollada como proyecto integrador de Riwi.
 
 ## Tecnologías
 
-- Node.js 24
-- NestJS 12
-- TypeScript
-- Zod
-- Swagger / OpenAPI
-- Oxlint
-- Prettier
-
-PostgreSQL, TypeORM y JWT se incorporarán en las próximas etapas del proyecto.
-
-## Requisitos previos
-
 - Node.js 24.
-- npm.
-- Git.
-- Visual Studio Code (opcional).
-
-Docker se utilizará posteriormente para la infraestructura y base de datos.
+- NestJS 12.
+- TypeScript.
+- PostgreSQL 16.
+- TypeORM.
+- Docker Compose.
+- Zod.
+- Argon2id.
+- Swagger / OpenAPI.
+- Oxlint y Prettier.
 
 ## Instalación
 
-Clonar el repositorio:
+Clona el repositorio y ubícate en la rama develop cuando los cambios estén integrados.
 
-```bash
+```powershell
 git clone https://github.com/safecity-riwi/safecity.git
 cd safecity
 git switch develop
 ```
 
-La configuración descrita estará disponible en develop después de integrar el Pull Request de SC-013.
-
-Instalar las dependencias:
-
-```bash
-cd backend
-npm ci
-```
-
-## Variables de entorno
-
-Desde la raíz del repositorio, crear una copia de `.env.example` con el nombre `.env`.
-
-Windows PowerShell:
+Desde la raíz, crear el archivo de configuración local:
 
 ```powershell
 if (!(Test-Path .env)) {
@@ -55,65 +33,108 @@ if (!(Test-Path .env)) {
 }
 ```
 
-Linux o macOS:
+Completar DATABASE_PASSWORD con una contraseña local y, si se utilizarán los usuarios de demostración, SEED_DEMO_PASSWORD.
 
-```bash
-test -f .env || cp .env.example .env
+Nunca publicar las credenciales ni versionar el archivo `.env`.
+
+Iniciar PostgreSQL:
+
+```powershell
+docker compose --env-file .env -f infrastructure/compose.yaml up -d
 ```
 
-| Variable | Valor de desarrollo | Descripción |
-|---|---|---|
-| NODE_ENV | development | Entorno de ejecución |
-| APP_NAME | SafeCity API | Nombre de la aplicación |
-| PORT | 3000 | Puerto del servidor |
-| API_PREFIX | api/v1 | Prefijo global de la API |
-| CORS_ORIGIN | http://localhost:5173 | Origen autorizado del frontend |
+Instalar las dependencias y ejecutar las migraciones:
 
-Las variables DATABASE_HOST, DATABASE_PORT, DATABASE_NAME, DATABASE_USER, DATABASE_PASSWORD y JWT_SECRET están reservadas para futuras integraciones.
+```powershell
+cd backend
+npm ci
+npm run migration:run
+```
 
-La aplicación valida las variables de entorno mediante Zod.
+Opcionalmente, cargar los datos de demostración:
 
-Nunca se debe versionar el archivo `.env` ni publicar credenciales.
+```powershell
+npm run seed
+```
 
-## Ejecutar el backend
+Iniciar el servidor:
 
-Desde la carpeta backend:
-
-```bash
+```powershell
 npm run start:dev
 ```
 
-URL de la API:
+## Variables de entorno
 
-http://localhost:3000/api/v1
-
-Documentación Swagger:
-
-http://localhost:3000/docs
-
-Swagger se encuentra habilitado en entornos distintos de producción.
-
-## Scripts principales
-
-| Comando | Descripción |
+| Variable | Descripción |
 |---|---|
-| npm run start | Ejecutar la aplicación |
-| npm run start:dev | Ejecutar en modo desarrollo |
+| NODE_ENV | Entorno de ejecución |
+| APP_NAME | Nombre de la aplicación |
+| PORT | Puerto HTTP |
+| API_PREFIX | Prefijo de la API |
+| CORS_ORIGIN | Origen autorizado |
+| DATABASE_HOST | Host de PostgreSQL |
+| DATABASE_PORT | Puerto de PostgreSQL |
+| DATABASE_NAME | Nombre de la base de datos |
+| DATABASE_USER | Usuario de PostgreSQL |
+| DATABASE_PASSWORD | Contraseña de PostgreSQL |
+| JWT_SECRET | Reservada para autenticación |
+| SEED_DEMO_PASSWORD | Contraseña local de demostración |
+
+Las variables de aplicación y base de datos se validan mediante Zod. La contraseña de demostración se valida al ejecutar el seeder.
+
+## Scripts disponibles
+
+| Comando | Responsabilidad |
+|---|---|
+| npm run start:dev | Iniciar modo desarrollo |
 | npm run build | Compilar TypeScript |
-| npm run lint | Analizar la calidad del código |
-| npm run format | Formatear el código |
+| npm run lint | Analizar el código |
+| npm run format | Formatear código |
+| npm run migration:run | Aplicar migraciones |
+| npm run migration:revert | Revertir la última migración |
+| npm run migration:show | Consultar migraciones |
+| npm run seed | Cargar datos de demostración |
 
-El proyecto conserva las herramientas de pruebas generadas inicialmente. Las pruebas unitarias no forman parte de la entrega actual y las pruebas de integración se incorporarán según el alcance acordado.
+Las migraciones se ejecutan manualmente. La sincronización automática de TypeORM está deshabilitada.
 
-## Estructura del backend
+Las reversiones pueden eliminar tablas y datos. Deben probarse sobre una base de datos independiente.
+
+## Modelo de base de datos
+
+| Tabla | Responsabilidad |
+|---|---|
+| roles | Roles de acceso |
+| users | Usuarios |
+| categories | Categorías de incidentes |
+| reports | Reportes ciudadanos |
+| report_evidences | Referencias de fotografías |
+| report_assignments | Asignaciones |
+| report_status_history | Historial de estados |
+| notifications | Notificaciones internas |
+| migrations | Control de migraciones |
+
+## Seeders
+
+Los seeders generan tres roles, seis categorías y tres usuarios ficticios.
+
+Los correos utilizados son admin@example.com, operator@example.com y citizen@example.com.
+
+Las contraseñas se almacenan mediante Argon2id. Los usuarios de demostración solo pueden generarse en entornos development y test.
+
+Ejecutar nuevamente el seeder no duplica ni sobrescribe los registros existentes.
+
+## Arquitectura
 
 ```text
 src/
 ├── common/
-│   └── filters/
 ├── config/
-│   ├── schemas/
-│   └── validators/
+├── infrastructure/
+│   └── database/
+│       ├── migrations/
+│       ├── seeds/
+│       ├── data-source.ts
+│       └── database.module.ts
 ├── modules/
 │   ├── auth/
 │   ├── users/
@@ -122,99 +143,47 @@ src/
 │   ├── evidence/
 │   ├── notifications/
 │   └── statistics/
-├── app.controller.ts
 ├── app.module.ts
-├── app.service.ts
 └── main.ts
 ```
 
-El proyecto adopta un monolito modular con Clean Architecture como propuesta de diseño.
+Se mantiene una arquitectura de monolito modular con separación de responsabilidades y Clean Architecture.
 
-Los módulos funcionales se encuentran inicializados. Sus reglas de negocio se desarrollarán en las issues correspondientes.
+## URLs locales
 
-## Health endpoint
+- API: http://localhost:3000/api/v1
+- Swagger: http://localhost:3000/docs
+- Health: http://localhost:3000/api/v1/health
 
-```http
-GET /api/v1/health
-```
-
-Respuesta esperada:
-
-```json
-{
-  "status": "ok",
-  "service": "safecity-api",
-  "timestamp": "2026-12-19T19:06:09.409Z",
-  "uptime": 11
-}
-```
-
-El timestamp corresponde a la fecha y hora UTC de la solicitud.
-
-El uptime representa los segundos de ejecución del proceso.
-
-Este endpoint no verifica todavía la disponibilidad de la base de datos.
+Swagger está deshabilitado en producción. El endpoint health verifica la disponibilidad del proceso HTTP, no realiza una consulta directa a PostgreSQL.
 
 ## Manejo de errores
 
-El backend utiliza un filtro global de excepciones.
-
-Ejemplo de respuesta HTTP 404:
-
-```json
-{
-  "success": false,
-  "statusCode": 404,
-  "message": "Cannot GET /api/v1/not-found",
-  "timestamp": "2026-12-19T19:06:09.657Z",
-  "path": "/api/v1/not-found",
-  "method": "GET"
-}
-```
-
-Los errores internos no exponen detalles sensibles al cliente.
+La aplicación utiliza un filtro global de excepciones para estandarizar las respuestas HTTP y evitar exponer detalles sensibles de errores internos.
 
 ## Validaciones
 
-Para verificar el código:
-
-```bash
-npm run format
+```powershell
 npm run build
 npm run lint
+npm audit --omit=dev
+npm run migration:show
 ```
 
-Con el servidor iniciado:
+Las pruebas funcionales incluyen la conexión a PostgreSQL, ejecución y reversión de migraciones sobre una base de datos de prueba, persistencia y carga repetida de datos iniciales.
 
-```bash
-curl -i http://localhost:3000/api/v1/health
-curl -i http://localhost:3000/api/v1/not-found
-```
+Las pruebas unitarias no forman parte del alcance acordado de esta entrega.
 
-En Windows PowerShell se puede utilizar curl.exe.
+## Convenciones
 
-Resultados esperados:
-
-- Compilación exitosa.
-- Lint sin errores.
-- Health endpoint con HTTP 200.
-- Ruta inexistente con HTTP 404.
-- Swagger disponible en desarrollo.
-
-## Convenciones de desarrollo
-
-- Utilizar nombres técnicos en inglés.
-- Aplicar principios SOLID.
-- Mantener las responsabilidades separadas por módulo.
-- Utilizar importaciones compatibles con ESM y NodeNext.
-- Trabajar en ramas independientes.
-- Crear commits siguiendo Conventional Commits.
-- Solicitar revisión antes de integrar cambios a develop.
+- Nombres técnicos en inglés.
+- Principios SOLID y separación de responsabilidades.
+- Importaciones compatibles con ESM y NodeNext.
+- Conventional Commits.
+- Ramas independientes y revisión mediante Pull Requests.
 
 ## Estado del proyecto
 
-Configuración inicial del backend.
+Configuración base del backend y persistencia implementadas mediante SC-013 y SC-015.
 
-Issue: SC-013 — Inicializar backend NestJS y configuración base.
-
-La autenticación, persistencia, reportes ciudadanos y demás funcionalidades se implementarán progresivamente.
+Las funcionalidades de autenticación, reportes, notificaciones y demás reglas de negocio se desarrollarán en sus respectivas issues.
