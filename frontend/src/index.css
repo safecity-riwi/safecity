@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --color-city-primary: #166534;
+  --color-city-dark: #14532d;
+  --color-city-yellow: #facc15;
+  --color-city-red: #b91c1c;
+  --color-city-surface: #f8faf7;
+  --color-city-ink: #17251b;
+  --color-city-border: #e2e8df;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-city-surface);
+  color: var(--color-city-ink);
+}
+
+.city-stripe {
+  height: 4px;
+  background: linear-gradient(
+    to right,
+    var(--color-city-red) 33.33%,
+    var(--color-city-yellow) 33.33% 66.66%,
+    var(--color-city-primary) 66.66%
+  );
+}
