@@ -1,9 +1,12 @@
-import { envSchema, type EnvironmentVariables } from '../schemas/env.schema.js';
+import {
+  apiEnvSchema,
+  type EnvironmentVariables,
+} from '../schemas/env.schema.js';
 
 export function validateEnv(
   config: Record<string, unknown>,
 ): EnvironmentVariables {
-  const result = envSchema.safeParse(config);
+  const result = apiEnvSchema.safeParse(config);
 
   if (!result.success) {
     const errors = result.error.issues

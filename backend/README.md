@@ -77,7 +77,8 @@ npm run start:dev
 | DATABASE_NAME | Nombre de la base de datos |
 | DATABASE_USER | Usuario de PostgreSQL |
 | DATABASE_PASSWORD | Contraseña de PostgreSQL |
-| JWT_SECRET | Reservada para autenticación |
+| JWT_SECRET | Clave secreta del servidor para firmar y verificar JWT con HS256 |
+| JWT_EXPIRES_IN | Duración del token en segundos (3600 por defecto) |
 | SEED_DEMO_PASSWORD | Contraseña local de demostración |
 
 Las variables de aplicación y base de datos se validan mediante Zod. La contraseña de demostración se valida al ejecutar el seeder.
@@ -156,6 +157,14 @@ Se mantiene una arquitectura de monolito modular con separación de responsabili
 - Health: http://localhost:3000/api/v1/health
 
 Swagger está deshabilitado en producción. El endpoint health verifica la disponibilidad del proceso HTTP, no realiza una consulta directa a PostgreSQL.
+
+### Autenticación en Swagger
+
+1. Usa `POST /api/v1/auth/register` con `fullName`, `email` y `password` para crear un ciudadano. El servidor asigna el rol.
+2. Ejecuta `POST /api/v1/auth/login` con correo y contraseña.
+3. En **Authorize**, pega solo el valor de `accessToken`. Swagger añade el prefijo Bearer.
+4. Consulta `GET /api/v1/users/me` para ver tu perfil. En `GET /api/v1/users/operators` un ciudadano recibe 403 y los roles operator y admin reciben el listado de operadores activos.
+5. Usa **Logout** en Authorize para retirar el token de Swagger. Ambas consultas deben responder 401 sin token.
 
 ## Manejo de errores
 

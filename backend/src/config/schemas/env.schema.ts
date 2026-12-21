@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const envSchema = z.object({
+  // Application
   NODE_ENV: z
     .enum(['development', 'production', 'test'])
     .default('development'),
@@ -13,8 +14,7 @@ export const envSchema = z.object({
 
   APP_NAME: z.string().min(1).default('SafeCity API'),
 
-  //DataBase
-
+  // Database
   DATABASE_HOST: z.string().min(1).default('localhost'),
 
   DATABASE_PORT: z.coerce.number().int().min(1).max(65535).default(5432),
@@ -26,4 +26,11 @@ export const envSchema = z.object({
   DATABASE_PASSWORD: z.string().min(1),
 });
 
-export type EnvironmentVariables = z.infer<typeof envSchema>;
+export const apiEnvSchema = envSchema.extend({
+  // Authentication
+  JWT_SECRET: z.string().trim().min(32),
+
+  JWT_EXPIRES_IN: z.coerce.number().int().positive().default(3600),
+});
+
+export type EnvironmentVariables = z.infer<typeof apiEnvSchema>;
