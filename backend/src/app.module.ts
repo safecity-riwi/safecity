@@ -12,6 +12,7 @@ import { CategoriesModule } from './modules/categories/categories.module.js';
 import { EvidenceModule } from './modules/evidence/evidence.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { StatisticsModule } from './modules/statistics/statistics.module.js';
+import { DatabaseModule } from './infrastructure/database/database.module.js';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { StatisticsModule } from './modules/statistics/statistics.module.js';
     EvidenceModule,
     NotificationsModule,
     StatisticsModule,
+    DatabaseModule,
   ],
   controllers: [AppController],
   providers: [AppService],
