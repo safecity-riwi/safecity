@@ -41,7 +41,7 @@ Los [ocho mockups](docs/design/mockups/README.md) son propuestas generadas con I
 | Componente | Alcance |
 | --- | --- |
 | [API REST](backend/README.md) | Registro, autenticación JWT, permisos por rol, categorías, reportes, fotografías protegidas, prioridades, asignaciones e historial. |
-| [Avisos e indicadores · SC-020](https://github.com/safecity-riwi/safecity/pull/40) | En revisión para `v0.1.0`. Incluye avisos internos por cambios de estado e indicadores por estado y categoría. Los reportes figuran como «Sin clasificar» hasta definir las zonas. |
+| [Avisos e indicadores · SC-020](https://github.com/safecity-riwi/safecity/pull/40) | Avisos internos por cambios de estado e indicadores por estado y categoría. Los reportes figuran como «Sin clasificar» hasta definir las zonas. |
 | [Aplicación web](frontend/README.md) | Navegación, diseños base y diagnóstico de conexión. Los formularios y paneles funcionales siguen pendientes de integración. |
 
 El piloto cubre huecos, daños en vías, alumbrado público, basuras, drenajes y señalización vial. Una sugerencia de área orienta al funcionario. No envía una solicitud a una entidad externa.
