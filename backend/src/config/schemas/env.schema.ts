@@ -27,6 +27,20 @@ export const envSchema = z.object({
 });
 
 export const apiEnvSchema = envSchema.extend({
+  CLOUDINARY_CLOUD_NAME: z.string().trim().min(1),
+  CLOUDINARY_API_KEY: z.string().trim().min(1),
+  CLOUDINARY_API_SECRET: z.string().trim().min(1),
+  EVIDENCE_MAX_FILE_SIZE_MB: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(5)
+    .default(5),
+  EVIDENCE_MAX_PER_TYPE: z.coerce.number().int().positive().default(3),
+  API_PUBLIC_ORIGIN: z
+    .url()
+    .regex(/^https?:\/\/[^/?#@]+$/)
+    .optional(),
   // Authentication
   JWT_SECRET: z.string().trim().min(32),
 

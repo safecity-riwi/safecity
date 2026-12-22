@@ -497,8 +497,10 @@ paths:
       summary: Cargar evidencia fotográfica
       operationId: uploadEvidence
       description: >
-        JPEG, PNG o WebP. Máximo propuesto de 5 MB.
-        Requiere propiedad o permisos de gestión.
+        JPEG, PNG o WebP de hasta 5 MiB. Se almacena en JPEG.
+        El ciudadano propietario carga initial en pending. El funcionario con
+        asignación activa o el administrador carga resolution en in_progress.
+        El límite predeterminado es de tres imágenes por tipo y reporte.
       requestBody:
         required: true
         content:
@@ -520,7 +522,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Evidence'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: UUID, tipo de evidencia o archivo inválido, incluido un formato no permitido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -531,14 +537,20 @@ paths:
           $ref: '#/components/responses/Conflict'
         '413':
           description: Archivo demasiado grande
-        '415':
-          description: Formato no permitido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          $ref: '#/components/responses/EvidenceStorageError'
 
     get:
       tags: [Evidence]
       summary: Consultar evidencias del reporte
       operationId: getReportEvidence
-      description: Requiere propiedad o permisos de gestión.
+      description: >
+        Acceso para el propietario, el funcionario con asignación activa o el
+        administrador. Devuelve una lista vacía si no hay fotos y renueva los enlaces.
       responses:
         '200':
           description: Evidencias disponibles
@@ -548,12 +560,86 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Evidence'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /reports/{id}/evidence/{imageId}/file:
+    get:
+      tags: [Evidence]
+      summary: Descargar una fotografía protegida
+      operationId: downloadReportEvidence
+      description: >
+        Usa la fileUrl completa recibida al cargar o listar evidencias y envía
+        el JWT de la misma cuenta. El enlace vence a los cinco minutos.
+        Se comprueban los permisos vigentes en cada descarga.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - name: imageId
+          in: path
+          required: true
+          description: Identificador de la evidencia asociada al reporte.
+          schema:
+            type: string
+            format: uuid
+        - name: expires
+          in: query
+          required: true
+          description: Vencimiento en milisegundos desde el inicio de la época Unix, tomado de fileUrl.
+          schema:
+            type: string
+            pattern: '^[0-9]{13}$'
+        - name: signature
+          in: query
+          required: true
+          description: Firma del enlace emitida por SafeCity para esta cuenta.
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{64}$'
+      responses:
+        '200':
+          description: Contenido binario de la fotografía
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: 'private, no-store'
+            X-Content-Type-Options:
+              schema:
+                type: string
+                example: nosniff
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Enlace inválido o vencido, cuenta distinta o falta de permisos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          $ref: '#/components/responses/EvidenceStorageError'
 
   /notifications:
     get:
@@ -782,6 +868,13 @@ components:
         format: date-time
 
   responses:
+    EvidenceStorageError:
+      description: No fue posible guardar o recuperar la fotografía
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
     BadRequest:
       description: Datos de entrada inválidos
       content:
@@ -1170,6 +1263,7 @@ components:
           type: string
           format: uuid
         fileUrl:
+          description: Enlace de SafeCity válido por cinco minutos. Requiere el JWT de la misma cuenta.
           type: string
           format: uri
         type:

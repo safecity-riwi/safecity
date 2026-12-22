@@ -20,6 +20,7 @@ import { ReportsController } from './presentation/controllers/reports.controller
     TypeOrmModule.forFeature([ReportEntity, ReportStatusHistoryEntity]),
   ],
   controllers: [ReportsController],
+  exports: [REPORT_REPOSITORY],
   providers: [
     { provide: REPORT_REPOSITORY, useClass: TypeOrmReportRepository },
     {

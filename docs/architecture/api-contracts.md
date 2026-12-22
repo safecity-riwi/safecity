@@ -442,8 +442,9 @@ El actor se conservará para auditoría interna. Los ciudadanos no recibirán in
 
 | Método | Endpoint | Acceso | Respuesta |
 |---|---|---|---|
-| POST | /reports/:id/evidence | Propietario o funcionario autorizado | 201 |
-| GET | /reports/:id/evidence | Propietario o funcionario autorizado | 200 |
+| POST | /reports/:id/evidence | Propietario, funcionario asignado o administrador según el tipo | 201 |
+| GET | /reports/:id/evidence | Propietario, funcionario asignado o administrador | 200 |
+| GET | /reports/:id/evidence/:imageId/file | Misma cuenta que recibió el enlace, con permisos vigentes | 200 |
 
 ### POST /reports/:id/evidence
 
@@ -456,18 +457,18 @@ DTO: UploadEvidenceDto.
 | file | Archivo binario | Sí |
 | type | initial o resolution | Sí |
 
-Restricciones propuestas:
+Restricciones de carga:
 
 - Formatos permitidos: JPEG, PNG y WebP.
-- Tamaño máximo: 5 MB por archivo.
+- Tamaño máximo: 5 MiB por archivo. Por defecto se admiten tres imágenes por tipo y reporte.
 - Validación del contenido real del archivo.
 - Nombres y claves de almacenamiento generados por el servidor.
 - Acceso controlado a las imágenes.
 - Eliminación de metadatos sensibles cuando sea técnicamente viable.
 
-Los ciudadanos podrán cargar evidencia inicial según el estado del reporte.
-
-Los funcionarios autorizados podrán cargar evidencias de resolución.
+El ciudadano propietario puede cargar `initial` mientras el reporte está en `pending`.
+El funcionario con asignación activa y el administrador pueden cargar `resolution` en `in_progress`. El administrador no necesita estar asignado.
+El servidor procesa la imagen y la guarda como JPEG.
 
 Respuesta HTTP 201:
 
@@ -483,16 +484,21 @@ Respuesta HTTP 201:
 }
 ```
 
-La URL es ilustrativa. El mecanismo real de acceso deberá evitar la publicación indiscriminada de fotografías.
+La URL del ejemplo es ilustrativa. En la aplicación usa la `fileUrl` devuelta por SafeCity.
 
-Posibles errores:
+La carga devuelve 400 si el UUID, el tipo de evidencia o el archivo son inválidos, incluido un formato no permitido. Devuelve 409 si el estado impide la carga o se alcanzó el límite, 413 si la imagen es demasiado grande y 502 si falla el almacenamiento.
 
-- 400: archivo o tipo de evidencia inválido.
-- 403: carga no autorizada.
-- 404: reporte no encontrado.
-- 409: estado del reporte incompatible.
-- 413: archivo demasiado grande.
-- 415: formato de archivo no permitido.
+### GET /reports/:id/evidence
+
+Devuelve un arreglo de evidencias con los mismos campos de la respuesta de carga. Si no hay imágenes devuelve `[]`. Cada consulta genera enlaces nuevos para la cuenta autenticada.
+
+### GET /reports/:id/evidence/:imageId/file
+
+Usa la `fileUrl` completa con el encabezado `Authorization: Bearer <token>` de la misma cuenta. En Swagger, copia `id`, `imageId`, `expires` y `signature` desde esa URL. El servidor genera el vencimiento en milisegundos Unix y la firma. El enlace dura cinco minutos y la descarga vuelve a comprobar los permisos.
+
+La respuesta 200 contiene la imagen binaria con `Cache-Control: private, no-store`. Si el enlace venció, consulta de nuevo el listado. Si falla la recuperación de la imagen, la API devuelve 502.
+
+Las tres operaciones requieren autenticación (401). Un UUID inválido devuelve 400, la falta de permisos o un enlace inválido o vencido devuelve 403 y un recurso inexistente devuelve 404.
 
 ## 12. Módulo Notifications
 
@@ -656,6 +662,7 @@ No se expondrán trazas de ejecución, consultas SQL, credenciales ni detalles i
 | 415 | Unsupported Media Type | Formato no admitido |
 | 429 | Too Many Requests | Límite de solicitudes excedido |
 | 500 | Internal Server Error | Error interno inesperado |
+| 502 | Bad Gateway | Fallo del almacenamiento de evidencias |
 | 503 | Service Unavailable | Servicio temporalmente no disponible |
 
 ## 17. Matriz de permisos
@@ -666,8 +673,9 @@ No se expondrán trazas de ejecución, consultas SQL, credenciales ni detalles i
 | Consultar reporte propio | Sí | Según permiso | Según permiso |
 | Consultar reportes ajenos | No | Según alcance | Sí |
 | Editar reporte inicial | Propio | No | No |
-| Cargar evidencia inicial | Propio y autorizado | Según permiso | Según permiso |
-| Cargar evidencia de resolución | No | Sí | Sí |
+| Cargar evidencia inicial | Propio en pending | No | No |
+| Cargar evidencia de resolución | No | Asignación activa en in_progress | En in_progress |
+| Consultar o descargar evidencias | Propio | Asignación activa | Sí |
 | Cambiar estado | No | Sí | Sí |
 | Asignar responsable | No | Según permiso | Sí |
 | Cambiar prioridad | No | Sí | Sí |
