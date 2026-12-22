@@ -1,3 +1,4 @@
+import { permitsTransition } from './report-status.policy.js';
 import type { ReportStatus } from '../types/report-status.type.js';
 import type {
   AssignmentRequest,
@@ -23,7 +24,8 @@ export function matchesAssignment(
   current: ReportAssignment | null,
   input: AssignmentRequest,
 ) {
-  if (!input.expectedAssignmentId) return status === 'in_review' && !current;
+  if (!input.expectedAssignmentId)
+    return permitsTransition(status, 'assigned', 'assignment') && !current;
   return (
     (status === 'assigned' || status === 'in_progress') &&
     current?.id === input.expectedAssignmentId &&

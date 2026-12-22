@@ -27,6 +27,12 @@ export interface AdminReportQuery extends ReportQuery {
 }
 
 export interface ReportRepository {
+  changeStatus(
+    id: string,
+    user: AuthenticatedUser,
+    status: ReportStatus,
+    comment: string | null,
+  ): Promise<Report>;
   assign(
     id: string,
     user: AuthenticatedUser,

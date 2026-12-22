@@ -369,7 +369,13 @@ paths:
       summary: Cambiar estado del reporte
       operationId: changeReportStatus
       x-roles: [operator, admin]
-      description: Valida transición, permisos y requisitos de resolución.
+      description: >
+        Funcionario autorizado o administrador para pending a in_review e
+        in_review a rejected. La asignación requiere POST de asignaciones.
+        El funcionario asignado o administrador puede pasar de assigned a
+        in_progress y de in_progress a resolved. Solo el administrador puede
+        cerrar desde resolved. Resolver y cerrar requieren evidencia de
+        resolución del mismo reporte. El cierre finaliza la asignación.
       requestBody:
         required: true
         content:
@@ -475,8 +481,8 @@ paths:
       operationId: getReportHistory
       description: >
         Historial cronológico para el ciudadano propietario o personal con acceso
-        en la bandeja de gestión. El ciudadano solo recibe el comentario estándar
-        de creación. Los demás comentarios se devuelven como null para ese rol.
+        en la bandeja de gestión. El ciudadano recibe el comentario estándar
+        de creación y los comentarios de rechazo y resolución. Los demás son null para ese rol.
       responses:
         '200':
           description: Historial de estados
@@ -1145,7 +1151,8 @@ components:
           $ref: '#/components/schemas/ReportStatus'
         comment:
           type: string
-          description: Obligatorio cuando el estado es rejected.
+          description: Público en rejected y resolved. Obligatorio y no vacío en rejected. Interno para los demás cambios.
+          example: Reporte recibido para revisión.
 
     UpdateReportPriorityDto:
       type: object

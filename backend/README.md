@@ -232,7 +232,7 @@ Los datos inválidos y las categorías no disponibles al guardar producen 400. L
 En Swagger (`/docs`), usa Authorize con una sesión vigente. Las rutas siguientes llevan el prefijo `/api/v1`.
 
 - `GET /reports` lista los reportes vigentes para el administrador. Según la propuesta RN-006, el funcionario ve los pendientes, los que están en revisión y los que tienen una asignación activa a su nombre. El ciudadano recibe 403.
-- `GET /reports/{id}/history` entrega un arreglo cronológico al ciudadano propietario y al personal autorizado con el mismo alcance de la bandeja. El primer estado anterior es nulo. El ciudadano recibe únicamente el comentario estándar de creación y los demás comentarios se ocultan con null. El detalle de SC-017 conserva sus permisos anteriores.
+- `GET /reports/{id}/history` entrega un arreglo cronológico al propietario y al personal autorizado. El primer estado anterior es nulo. El ciudadano ve el comentario estándar de creación, el rechazo y la resolución. Los demás comentarios se ocultan con null. El detalle de SC-017 conserva sus permisos anteriores.
 
 Prueba `GET /reports?page=1&limit=20&status=pending&priority=medium`. Puedes añadir `categoryId` con el UUID de una categoría. La página comienza en 1, el tamaño predeterminado es 20 y el máximo es 100. Los filtros se combinan y se aplican antes de contar. El orden es fecha de creación e identificador descendentes.
 
@@ -242,10 +242,18 @@ La respuesta de gestión añade `suggestedPriority` y `suggestedArea`. Un hueco 
 
 ### SC-019 · Prioridad y asignaciones, fase 2
 
-En Swagger usa las operaciones de Reports con JWT. Para la primera asignación necesitas un caso existente en `in_review` de un entorno de pruebas. Los casos nuevos empiezan en `pending` y la transición general corresponde a la fase 3.
+En Swagger usa las operaciones de Reports con JWT. Para la primera asignación pasa el reporte de pending a in_review mediante el PATCH de estado.
 
 1. En `PATCH /reports/{id}/priority` envía `{"priority":"high"}`. Elige low, medium, high o critical. En revisión pueden actuar el administrador y el funcionario autorizado. En assigned e in_progress solo el administrador o el funcionario asignado. Repetir el valor devuelve 200 y conserva updatedAt.
 2. En `POST /reports/{id}/assignments` elige el ejemplo inicial. Sustituye operatorId por un UUID de funcionario activo. El administrador elige el destinatario y el funcionario solo puede elegirse a sí mismo. Omite expectedAssignmentId. Las notas opcionales son internas. La respuesta 201 contiene el id de la asignación. El reporte pasa a assigned.
 3. Para reasignar en assigned o in_progress, usa el ejemplo de reasignación con sesión administrativa. Envía otro operatorId y el expectedAssignmentId de la fila vigente. Se obtiene del id anterior o de activeAssignmentId en GET /reports como administrador. Ante 409 consulta de nuevo el reporte y revisa el responsable antes de reintentar. La reasignación conserva el estado.
 
 La validación de prioridad por estado y la ampliación para detectar solicitudes desactualizadas están pendientes de acuerdo del equipo. Consulta el [registro de fase 2](../docs/ai-usage/SC-019-report-workflow.md).
+
+### SC-019 · Cambios de estado, fase 3
+
+En Swagger, `PATCH /api/v1/reports/{id}/status` recibe por ejemplo `{"status":"in_review","comment":"Reporte recibido para revisión."}` y devuelve el reporte actualizado. Un funcionario autorizado o administrador puede iniciar revisión o rechazar desde revisión con motivo no vacío.
+
+Para continuar, usa POST de asignaciones. El responsable o administrador inicia `in_progress`, adjunta una foto `resolution` mediante Evidence y solicita `resolved`. Solo el administrador pasa de resolved a closed. Ambos pasos comprueban los metadatos de evidencia del reporte. La asignación se desactiva al cerrar. No se puede reabrir un caso cerrado o rechazado.
+
+Los textos de rechazo y resolución son públicos para el propietario. Reserva las notas internas para la asignación. Consulta la [matriz de transiciones](../docs/architecture/api-contracts.md) antes de probar.

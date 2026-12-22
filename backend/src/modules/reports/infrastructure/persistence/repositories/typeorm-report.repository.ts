@@ -1,3 +1,9 @@
+import {
+  ReportStatusEvents,
+  type ReportStatusChanged,
+} from '../../../application/events/report-status.events.js';
+import { permitsTransition } from '../../../domain/policies/report-status.policy.js';
+import type { ReportStatus } from '../../../domain/types/report-status.type.js';
 import { REPORT_CREATED_COMMENT } from '../../../domain/models/report-status-history.model.js';
 import { UserEntity } from '../../../../users/infrastructure/persistence/entities/user.entity.js';
 import { ReportAssignmentEntity } from '../entities/report-assignment.entity.js';
@@ -11,7 +17,7 @@ import {
   matchesAssignment,
 } from '../../../domain/policies/report-assignment.policy.js';
 import { canSetPriority } from '../../../domain/policies/report-priority.policy.js';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '../../../../../common/types/authenticated-user.type.js';
 import type { ReportStatusHistory } from '../../../domain/models/report-status-history.model.js';
 import { Injectable } from '@nestjs/common';
@@ -35,6 +41,7 @@ import type {
 import {
   InvalidCategoryError,
   AssignmentConflictError,
+  StatusConflictError,
   InvalidOperatorError,
   PriorityConflictError,
   ReportAccessDeniedError,
@@ -46,7 +53,10 @@ import { ReportStatusHistoryEntity } from '../entities/report-status-history.ent
 
 @Injectable()
 export class TypeOrmReportRepository implements ReportRepository {
-  constructor(private readonly db: DataSource) {}
+  constructor(
+    private readonly db: DataSource,
+    private readonly events: ReportStatusEvents,
+  ) {}
 
   async create(reporterId: string, details: ReportDetails): Promise<Report> {
     const maxAttempts = 3;
@@ -202,6 +212,97 @@ export class TypeOrmReportRepository implements ReportRepository {
     return { report, current };
   }
 
+  private async recordTransition(
+    manager: EntityManager,
+    report: ReportEntity,
+    actorId: string,
+    newStatus: ReportStatus,
+    comment: string | null,
+  ): Promise<ReportStatusChanged> {
+    const historyId = randomUUID();
+    const previousStatus = report.currentStatus;
+    await manager.update(ReportEntity, report.id, {
+      currentStatus: newStatus,
+      updatedAt: () => 'clock_timestamp()',
+    });
+    await manager.insert(ReportStatusHistoryEntity, {
+      id: historyId,
+      reportId: report.id,
+      changedById: actorId,
+      previousStatus,
+      newStatus,
+      comment,
+      createdAt: () => 'clock_timestamp()',
+    });
+    return { historyId, reportId: report.id, previousStatus, newStatus };
+  }
+
+  private async requireResolution(manager: EntityManager, id: string) {
+    // Evidence persiste estos metadatos solo después de confirmar la subida.
+    const rows = await manager.query<{ id: string }[]>(
+      `
+      SELECT id FROM report_evidences
+      WHERE report_id = $1 AND evidence_type = 'resolution'
+        AND file_size_bytes > 0 AND btrim(storage_key) <> ''
+        AND file_url LIKE 'https://_%'
+        AND mime_type IN ('image/jpeg','image/png','image/webp')
+      LIMIT 1 FOR SHARE`,
+      [id],
+    );
+    if (!rows.length)
+      throw new StatusConflictError(
+        'Se requiere evidencia de resolución almacenada',
+      );
+  }
+
+  private endAssignment(manager: EntityManager, id: string) {
+    return manager.update(ReportAssignmentEntity, id, {
+      isActive: false,
+      unassignedAt: () => 'clock_timestamp()',
+    });
+  }
+
+  async changeStatus(
+    id: string,
+    user: AuthenticatedUser,
+    status: ReportStatus,
+    comment: string | null,
+  ) {
+    const result = await this.db.transaction(async (manager) => {
+      const { report, current } = await this.lockWorkflow(manager, id, user);
+      if (!permitsTransition(report.currentStatus, status, 'status'))
+        throw new StatusConflictError('Transición de estado no permitida');
+      const needsAssignment =
+        status === 'in_progress' ||
+        status === 'resolved' ||
+        status === 'closed';
+      if (needsAssignment !== Boolean(current))
+        throw new StatusConflictError(
+          'La asignación no corresponde al estado del reporte',
+        );
+      if (
+        user.role === 'operator' &&
+        (status === 'closed' || (current && current.operatorId !== user.id))
+      )
+        throw new ReportAccessDeniedError();
+      if (status === 'resolved' || status === 'closed')
+        await this.requireResolution(manager, id);
+      if (status === 'closed' && current)
+        await this.endAssignment(manager, current.id);
+      const event = await this.recordTransition(
+        manager,
+        report,
+        user.id,
+        status,
+        comment,
+      );
+      const updated = await manager.findOneByOrFail(ReportEntity, { id });
+      return { event, report: this.toDomain(updated) };
+    });
+    this.events.publish(result.event);
+    return result.report;
+  }
+
   updatePriority(
     id: string,
     user: AuthenticatedUser,
@@ -232,7 +333,7 @@ export class TypeOrmReportRepository implements ReportRepository {
     input: AssignmentRequest,
   ): Promise<ReportAssignment> {
     try {
-      return await this.db.transaction(async (manager) => {
+      const result = await this.db.transaction(async (manager) => {
         const { report, current } = await this.lockWorkflow(manager, id, user);
         if (!canChooseOperator(user.role, user.id, input))
           throw new ReportAccessDeniedError();
@@ -242,10 +343,7 @@ export class TypeOrmReportRepository implements ReportRepository {
           throw new InvalidOperatorError();
 
         if (current) {
-          await manager.update(ReportAssignmentEntity, current.id, {
-            isActive: false,
-            unassignedAt: () => 'clock_timestamp()',
-          });
+          await this.endAssignment(manager, current.id);
         }
         // NOW() puede ser anterior a la espera por el bloqueo del reporte.
         await manager.insert(ReportAssignmentEntity, {
@@ -256,33 +354,37 @@ export class TypeOrmReportRepository implements ReportRepository {
           assignedAt: () => 'clock_timestamp()',
           isActive: true,
         });
-        await manager.update(ReportEntity, id, {
-          ...(current ? {} : { currentStatus: 'assigned' as const }),
-          updatedAt: () => 'clock_timestamp()',
-        });
-        if (!current) {
-          await manager.insert(ReportStatusHistoryEntity, {
-            reportId: id,
-            changedById: user.id,
-            previousStatus: 'in_review',
-            newStatus: 'assigned',
-            createdAt: () => 'clock_timestamp()',
-            comment: 'Funcionario asignado al reporte',
+        let event: ReportStatusChanged | undefined;
+        if (current)
+          await manager.update(ReportEntity, id, {
+            updatedAt: () => 'clock_timestamp()',
           });
-        }
+        else
+          event = await this.recordTransition(
+            manager,
+            report,
+            user.id,
+            'assigned',
+            'Funcionario asignado al reporte',
+          );
         const assignment = await manager.findOneByOrFail(
           ReportAssignmentEntity,
           { reportId: id, isActive: true },
         );
         const { reportId, operatorId, isActive, assignedAt } = assignment;
         return {
-          id: assignment.id,
-          reportId,
-          operatorId,
-          isActive,
-          assignedAt,
+          event,
+          data: {
+            id: assignment.id,
+            reportId,
+            operatorId,
+            isActive,
+            assignedAt,
+          },
         };
       });
+      if (result.event) this.events.publish(result.event);
+      return result.data;
     } catch (error) {
       if (error instanceof QueryFailedError) {
         const driver = error.driverError as {

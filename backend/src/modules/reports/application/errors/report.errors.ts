@@ -1,3 +1,5 @@
+export class MissingRejectionReasonError extends Error {}
+export class StatusConflictError extends Error {}
 export class ReportNotFoundError extends Error {}
 export class ReportAccessDeniedError extends Error {}
 export class ReportNotEditableError extends Error {}

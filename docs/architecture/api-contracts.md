@@ -362,24 +362,17 @@ DTO: ChangeReportStatusDto.
 }
 ```
 
-Estados propuestos:
+| Desde | Hacia | Permiso y condición |
+|---|---|---|
+| pending | in_review | Funcionario de revisión o administrador |
+| in_review | rejected | Mismos roles, motivo público obligatorio sin contar espacios |
+| assigned | in_progress | Funcionario asignado o administrador |
+| in_progress | resolved | Funcionario asignado o administrador, con evidencia resolution |
+| resolved | closed | Administrador, previa comprobación de evidencia y finalización de la asignación |
 
-- pending.
-- in_review.
-- assigned.
-- in_progress.
-- resolved.
-- rejected.
-- closed.
+El paso de in_review a assigned solo se realiza mediante POST de asignaciones. No hay reaperturas ni repeticiones. Se conserva una asignación activa desde assigned hasta el cierre. La evidencia debe estar registrada en el mismo reporte. Se confirma el historial junto con el estado y se publica un evento interno posterior a la confirmación para SC-020.
 
-Reglas:
-
-- Validar las transiciones permitidas.
-- Verificar permisos del funcionario.
-- Registrar el cambio en el historial.
-- Exigir justificación para el rechazo.
-- Exigir evidencia previamente almacenada para la resolución.
-- Generar una notificación cuando corresponda.
+El propietario ve el comentario inicial estándar, el motivo de rechazo y el comentario de resolución. No incluir datos internos en esos textos. Los demás comentarios se devuelven como null al ciudadano. Las notas de asignación no forman parte del historial.
 
 Posibles errores:
 

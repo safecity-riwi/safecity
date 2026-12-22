@@ -1,3 +1,5 @@
+import { ReportStatusEvents } from './application/events/report-status.events.js';
+import { ChangeReportStatusUseCase } from './application/use-cases/change-report-status.use-case.js';
 import { ReportAssignmentEntity } from './infrastructure/persistence/entities/report-assignment.entity.js';
 import { AssignReportUseCase } from './application/use-cases/assign-report.use-case.js';
 import { UpdateReportPriorityUseCase } from './application/use-cases/update-report-priority.use-case.js';
@@ -27,8 +29,15 @@ import { ReportsController } from './presentation/controllers/reports.controller
     ]),
   ],
   controllers: [ReportsController],
-  exports: [REPORT_REPOSITORY],
+  exports: [REPORT_REPOSITORY, ReportStatusEvents],
   providers: [
+    ReportStatusEvents,
+    {
+      provide: ChangeReportStatusUseCase,
+      useFactory: (reports: ReportRepository) =>
+        new ChangeReportStatusUseCase(reports),
+      inject: [REPORT_REPOSITORY],
+    },
     { provide: REPORT_REPOSITORY, useClass: TypeOrmReportRepository },
     {
       provide: AssignReportUseCase,

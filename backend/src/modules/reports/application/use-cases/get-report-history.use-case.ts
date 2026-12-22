@@ -1,3 +1,4 @@
+import { hasPublicComment } from '../../domain/policies/report-status.policy.js';
 import { REPORT_CREATED_COMMENT } from '../../domain/models/report-status-history.model.js';
 import type { AuthenticatedUser } from '../../../../common/types/authenticated-user.type.js';
 import {
@@ -14,11 +15,15 @@ export class GetReportHistoryUseCase {
       if (!(await this.reports.findById(id))) throw new ReportNotFoundError();
       throw new ReportAccessDeniedError();
     }
-    // El historial aún no distingue comentarios públicos de notas internas.
     return history.map((entry) => ({
       ...entry,
       comment:
-        user.role === 'citizen' && entry.comment !== REPORT_CREATED_COMMENT
+        user.role === 'citizen' &&
+        !hasPublicComment(entry.newStatus) &&
+        !(
+          entry.newStatus === 'pending' &&
+          entry.comment === REPORT_CREATED_COMMENT
+        )
           ? null
           : entry.comment,
     }));

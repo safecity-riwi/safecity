@@ -94,3 +94,13 @@ Se ejecutaron solicitudes HTTP reales contra NestJS local con PostgreSQL aislado
 ### Pendientes
 
 Confirmar con el equipo los permisos de revisión, el nuevo campo de concurrencia y qué comentarios serán públicos. En fase 3 quedan las transiciones generales, el rechazo justificado, la resolución condicionada a evidencia y el cierre. El único cambio de estado incorporado en fase 2 es el asociado a la primera asignación.
+
+## Fase 3 · Transiciones y cierre
+
+El 22 de diciembre de 2026, OpenAI Codex revisó SC-008, los contratos y los módulos Reports, Evidence, Auth y Users. Se implementó PATCH de estado y se actualizaron Swagger, OpenAPI, el contrato y el README.
+
+- Se crearon `report-status.policy.ts`, `change-report-status.use-case.ts` y `report-status.events.ts`. La política comparte la matriz de seis pasos con asignaciones. El caso de uso exige justificación al rechazar. El historial ciudadano muestra los textos de rechazo y resolución y el comentario estándar de alta.
+- El adaptador bloquea el reporte y revalida actor, rol y asignación. Resolver y cerrar comprueban una fila resolution del mismo reporte con formato permitido, tamaño positivo, clave y URL HTTPS. Se consulta dentro de la transacción sin importar EvidenceModule, que ya depende de Reports. No se verifica la existencia remota del archivo.
+- Estado, historial y retiro del responsable al cerrar se confirman juntos. ReportStatusEvents emite changed con identificadores de movimiento y reporte y ambos estados tras confirmar cada transición, incluida la primera asignación. La entrega es local en memoria, sin persistencia, reintentos ni notificaciones. SC-020 deberá decidir cómo garantizar entrega y evitar duplicados.
+- Se probaron en NestJS y esquemas PostgreSQL temporales las 49 combinaciones del PATCH como administrador, el flujo completo con asignación, permisos, justificación, comentarios, errores HTTP, ausencia de evidencia, foto inicial y evidencia ajena. Se usaron metadatos sintéticos sin llamadas externas. Dos solicitudes bloqueadas en conexiones independientes dieron 200 y 409 con un solo movimiento. Un fallo inducido al registrar el cierre conservó resolved y la asignación activa sin emitir evento. Se cotejaron eventos con historial.
+- Pasaron las regresiones de fases 1 y 2, formato, compilación y lint. Tres migraciones aplicadas y auditoría de producción sin vulnerabilidades. Se eliminaron los esquemas de prueba. Queda pendiente la revisión humana de los textos públicos, incluida cualquier fila histórica de rechazo o resolución, y el alcance de revisión de RN-006.

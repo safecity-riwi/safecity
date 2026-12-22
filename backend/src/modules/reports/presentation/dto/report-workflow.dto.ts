@@ -1,3 +1,7 @@
+import {
+  REPORT_STATUSES,
+  type ReportStatus,
+} from '../../domain/types/report-status.type.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsString, IsUUID, ValidateIf } from 'class-validator';
 import {
@@ -8,6 +12,25 @@ import type {
   AssignmentRequest,
   ReportAssignment,
 } from '../../domain/models/report-assignment.model.js';
+
+export class ChangeReportStatusDto {
+  @ApiProperty({
+    enum: [...REPORT_STATUSES],
+    example: 'in_review',
+    description:
+      'Estado de destino. assigned requiere el POST de asignaciones.',
+  })
+  @IsIn(REPORT_STATUSES)
+  status!: ReportStatus;
+  @ApiPropertyOptional({
+    example: 'Reporte recibido para revisión.',
+    description:
+      'Público para resolved y rejected. Obligatorio al rechazar. No incluya notas internas en comentarios públicos.',
+  })
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsString()
+  comment?: string;
+}
 
 export class UpdateReportPriorityDto {
   @ApiProperty({ enum: [...REPORT_PRIORITIES], example: 'high' })

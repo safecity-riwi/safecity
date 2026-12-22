@@ -1,7 +1,9 @@
+import { ChangeReportStatusUseCase } from '../../application/use-cases/change-report-status.use-case.js';
 import { AssignReportUseCase } from '../../application/use-cases/assign-report.use-case.js';
 import { UpdateReportPriorityUseCase } from '../../application/use-cases/update-report-priority.use-case.js';
 import {
   AssignReportDto,
+  ChangeReportStatusDto,
   UpdateReportPriorityDto,
   ReportAssignmentResponseDto,
 } from '../dto/report-workflow.dto.js';
@@ -58,6 +60,8 @@ import {
   EmptyReportUpdateError,
   InvalidReportDateRangeError,
   AssignmentConflictError,
+  MissingRejectionReasonError,
+  StatusConflictError,
   InvalidOperatorError,
   PriorityConflictError,
 } from '../../application/errors/report.errors.js';
@@ -79,6 +83,7 @@ import {
 @Controller('reports')
 export class ReportsController {
   constructor(
+    private readonly changeStatus: ChangeReportStatusUseCase,
     private readonly assign: AssignReportUseCase,
     private readonly priority: UpdateReportPriorityUseCase,
     private readonly management: ListReportsUseCase,
@@ -198,6 +203,46 @@ export class ReportsController {
     }
   }
 
+  @Patch(':id/status')
+  @Roles('operator', 'admin')
+  @ApiParam({
+    name: 'id',
+    type: String,
+    format: 'uuid',
+    description: 'UUID del reporte',
+  })
+  @ApiOperation({
+    summary: 'Cambiar el estado de un reporte',
+    description:
+      'Funcionario o administrador para revisar y rechazar. Solo responsable o administrador para iniciar y resolver. Cierre exclusivo del administrador. Resolver y cerrar requieren evidencia de solución.',
+  })
+  @ApiOkResponse({ type: ReportResponseDto })
+  @ApiBadRequestResponse({
+    description:
+      'Estado, UUID o comentario inválido. El rechazo requiere motivo.',
+  })
+  @ApiNotFoundResponse({ description: 'Reporte no encontrado' })
+  @ApiConflictResponse({
+    description:
+      'Transición incompatible, asignación inconsistente o falta evidencia de solución',
+  })
+  async updateStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: ChangeReportStatusDto,
+  ) {
+    try {
+      return await this.changeStatus.execute(
+        id,
+        user,
+        body.status,
+        body.comment,
+      );
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
   @Patch(':id/priority')
   @Roles('operator', 'admin')
   @ApiParam({
@@ -282,6 +327,10 @@ export class ReportsController {
   }
 
   private handleError(error: unknown): never {
+    if (error instanceof MissingRejectionReasonError)
+      throw new BadRequestException('Indique el motivo del rechazo');
+    if (error instanceof StatusConflictError)
+      throw new ConflictException(error.message);
     if (error instanceof InvalidOperatorError)
       throw new BadRequestException('El funcionario no está habilitado');
     if (error instanceof AssignmentConflictError)
