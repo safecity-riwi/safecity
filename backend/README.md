@@ -195,4 +195,26 @@ Las pruebas unitarias no forman parte del alcance acordado de esta entrega.
 
 Configuración base del backend y persistencia implementadas mediante SC-013 y SC-015.
 
-Las funcionalidades de autenticación, reportes, notificaciones y demás reglas de negocio se desarrollarán en sus respectivas issues.
+### Categorías y reportes en Swagger
+
+Usa **Authorize** con el token de un ciudadano. Las rutas usan el prefijo `/api/v1`.
+
+1. Consulta `GET /categories` y copia un UUID activo. Puedes verificarlo en `GET /categories/{id}`.
+2. En `POST /reports`, sustituye el valor de `categoryId` por ese UUID.
+
+```json
+{
+  "title": "Hueco en la carrera 43",
+  "description": "Un hueco ocupa el carril derecho cerca de la intersección.",
+  "categoryId": "00000000-0000-4000-8000-000000000001",
+  "latitude": 10.9639,
+  "longitude": -74.7964,
+  "addressReference": "Frente al parque"
+}
+```
+
+3. Guarda el `id` devuelto. Consulta `GET /reports/me?page=1&limit=20&status=pending`. También puedes filtrar por `categoryId`. La respuesta incluye `data` y `meta`. El límite máximo es 100.
+4. Abre `GET /reports/{id}` como propietario, funcionario o administrador.
+5. Como propietario, prueba `PATCH /reports/{id}` con `{"addressReference":"Frente a la entrada norte del parque"}`. Solo se admite mientras el estado sea `pending`.
+
+Los datos inválidos y las categorías no disponibles al guardar producen 400. La falta de autenticación produce 401, el acceso denegado 403, un recurso inexistente 404 y un conflicto de estado 409.
