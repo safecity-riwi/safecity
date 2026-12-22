@@ -83,6 +83,14 @@ npm run start:dev
 
 Las variables de aplicación y base de datos se validan mediante Zod. La contraseña de demostración se valida al ejecutar el seeder.
 
+### Evidencias fotográficas (SC-018)
+
+Para iniciar la API, configura en el `.env` de la raíz `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET` con valores de tu entorno de desarrollo. Nunca los subas a Git ni los envíes al frontend. Migraciones y semillas usan el esquema de configuración de base de datos y no requieren Cloudinary.
+
+El tamaño máximo es `EVIDENCE_MAX_FILE_SIZE_MB=5` y el cupo provisional es `EVIDENCE_MAX_PER_TYPE=3`. Para despliegues define `API_PUBLIC_ORIGIN` con el origen HTTPS público de la API sin ruta ni barra final. En local se usa localhost y el puerto configurado.
+
+Consulta la [guía de SC-018](../docs/ai-usage/SC-018-photo-evidence.md) antes de probar en Swagger. Una carga manual consume almacenamiento real. Usa imágenes sintéticas sin datos personales.
+
 ## Scripts disponibles
 
 | Comando | Responsabilidad |

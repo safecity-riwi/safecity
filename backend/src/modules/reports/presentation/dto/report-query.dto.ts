@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsInt, IsOptional, IsUUID, IsIn, Min, Max } from 'class-validator';
+
 import {
   REPORT_STATUSES,
   type ReportStatus,
@@ -11,26 +12,47 @@ function parseInteger({ value }: { value: unknown }) {
 }
 
 export class ReportQueryDto {
-  @ApiPropertyOptional({ default: 1, minimum: 1, maximum: 2147483647 })
+  @ApiPropertyOptional({
+    type: 'integer',
+    description: 'Número de página',
+    default: 1,
+    minimum: 1,
+    maximum: 2147483647,
+    example: 1,
+  })
   @Transform(parseInteger)
   @IsInt()
   @Min(1)
   @Max(2147483647)
-  page = 1;
+  page: number = 1;
 
-  @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100 })
+  @ApiPropertyOptional({
+    type: 'integer',
+    description: 'Cantidad de reportes por página',
+    default: 20,
+    minimum: 1,
+    maximum: 100,
+    example: 10,
+  })
   @Transform(parseInteger)
   @IsInt()
   @Min(1)
   @Max(100)
-  limit = 20;
+  limit: number = 20;
 
-  @ApiPropertyOptional({ enum: REPORT_STATUSES })
+  @ApiPropertyOptional({
+    enum: [...REPORT_STATUSES],
+    description: 'Filtrar por estado del reporte',
+  })
   @IsOptional()
   @IsIn(REPORT_STATUSES)
   status?: ReportStatus;
 
-  @ApiPropertyOptional({ format: 'uuid' })
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    description: 'Filtrar por categoría',
+  })
   @IsOptional()
   @IsUUID()
   categoryId?: string;
