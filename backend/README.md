@@ -257,3 +257,13 @@ En Swagger, `PATCH /api/v1/reports/{id}/status` recibe por ejemplo `{"status":"i
 Para continuar, usa POST de asignaciones. El responsable o administrador inicia `in_progress`, adjunta una foto `resolution` mediante Evidence y solicita `resolved`. Solo el administrador pasa de resolved a closed. Ambos pasos comprueban los metadatos de evidencia del reporte. La asignación se desactiva al cerrar. No se puede reabrir un caso cerrado o rechazado.
 
 Los textos de rechazo y resolución son públicos para el propietario. Reserva las notas internas para la asignación. Consulta la [matriz de transiciones](../docs/architecture/api-contracts.md) antes de probar.
+
+### SC-020 · Avisos internos e indicadores
+
+Antes de arrancar esta versión ejecuta `npm run migration:show` y `npm run migration:run` en backend sobre la base de desarrollo prevista. La migración NotificationHistory añade la referencia única al movimiento. Sin ella las transiciones y la primera asignación no podrán completarse.
+
+1. En Swagger, cambia un reporte pendiente a in_review como funcionario o administrador. Como propietario, consulta `GET /notifications?page=1&limit=20&isRead=false` y `GET /notifications/unread-count`.
+2. Usa el id del aviso en `PATCH /notifications/{id}/read` sin cuerpo. Repite y comprueba que readAt se conserva. Los avisos se generan al cambiar de estado, sin copiar comentarios ni notas internas.
+3. Como administrador o funcionario, consulta `GET /statistics/summary`, `/statistics/by-status`, `/statistics/by-category` y `/statistics/by-zone`. Comparten el alcance de GET /reports y sus filtros de creación fromDate y toDate y de categoría categoryId. El único valor admitido de zone es `Sin clasificar`. Las rutas usan el prefijo `/api/v1`.
+
+Consulta las [decisiones y verificaciones de SC-020](../docs/ai-usage/SC-020-notifications-metrics.md).

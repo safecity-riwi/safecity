@@ -1,3 +1,5 @@
+import { visibleReports } from '../visible-reports.js';
+import { saveStatusNotification } from '../../../../notifications/infrastructure/save-status-notification.js';
 import {
   ReportStatusEvents,
   type ReportStatusChanged,
@@ -119,30 +121,10 @@ export class TypeOrmReportRepository implements ReportRepository {
       : null;
   }
 
-  private visibleReports(user: AuthenticatedUser) {
-    const query = this.db
-      .getRepository(ReportEntity)
-      .createQueryBuilder('report');
-    if (user.role === 'citizen')
-      query.andWhere('report.reporterId = :owner', { owner: user.id });
-    if (user.role === 'operator') {
-      // EXISTS evita multiplicar reportes por las asignaciones históricas.
-      query.andWhere(
-        `(report.currentStatus IN (:...openStatuses) OR EXISTS (
-        SELECT 1 FROM report_assignments a
-        WHERE a.report_id = report.id AND a.operator_id = :operator
-          AND a.is_active AND a.unassigned_at IS NULL
-      ))`,
-        { openStatuses: ['pending', 'in_review'], operator: user.id },
-      );
-    }
-    return query;
-  }
-
   async findForManagement(user: AuthenticatedUser, filters: AdminReportQuery) {
     const { page, limit, status, priority, categoryId, fromDate, toDate } =
       filters;
-    const query = this.visibleReports(user)
+    const query = visibleReports(this.db, user)
       .innerJoin('report.category', 'category')
       .addSelect(['category.id', 'category.code']);
     if (status) query.andWhere('report.currentStatus = :status', { status });
@@ -234,7 +216,9 @@ export class TypeOrmReportRepository implements ReportRepository {
       comment,
       createdAt: () => 'clock_timestamp()',
     });
-    return { historyId, reportId: report.id, previousStatus, newStatus };
+    const event = { historyId, reportId: report.id, previousStatus, newStatus };
+    await saveStatusNotification(manager, event, report.reporterId);
+    return event;
   }
 
   private async requireResolution(manager: EntityManager, id: string) {
@@ -402,7 +386,7 @@ export class TypeOrmReportRepository implements ReportRepository {
   }
 
   async findVisibleHistory(id: string, user: AuthenticatedUser) {
-    const rows = await this.visibleReports(user)
+    const rows = await visibleReports(this.db, user)
       .andWhere('report.id = :id', { id })
       .leftJoin(
         ReportStatusHistoryEntity,

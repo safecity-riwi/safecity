@@ -502,9 +502,14 @@ Las tres operaciones requieren autenticación (401). Un UUID inválido devuelve 
 | Método | Endpoint | Acceso | Respuesta |
 |---|---|---|---|
 | GET | /notifications | Autenticado, propias | 200 |
+| GET | /notifications/unread-count | Autenticado, propias | 200 |
 | PATCH | /notifications/:id/read | Propietario | 200 |
 
 ### GET /notifications
+
+Cada transición confirmada a in_review, assigned, in_progress, resolved, rejected o closed genera un aviso al propietario dentro de la misma transacción. Los reintentos del mismo movimiento no lo duplican. No hay aviso por creación, prioridad ni reasignación sin cambio de estado.
+
+Se devuelve una página con data y meta, ordenada por createdAt e id descendentes. El filtro isRead acepta true o false. El contador independiente de paginación devuelve por ejemplo `{"unreadCount":2}`.
 
 Filtros opcionales:
 
@@ -521,6 +526,7 @@ Ejemplo de una notificación:
   "title": "Reporte resuelto",
   "message": "Tu reporte ha sido marcado como resuelto.",
   "isRead": false,
+  "readAt": null,
   "createdAt": "2026-12-19T16:00:00.000Z"
 }
 ```
@@ -529,7 +535,7 @@ Ejemplo de una notificación:
 
 Marca una notificación propia como leída.
 
-La operación será idempotente: ejecutar la misma solicitud varias veces no cambiará el resultado final.
+Se conserva la primera fecha readAt incluso con lecturas simultáneas. Un UUID inválido devuelve 400, la ausencia de sesión 401, un aviso ajeno 403 y uno inexistente 404.
 
 ## 13. Módulo Statistics
 
@@ -547,6 +553,8 @@ Filtros opcionales:
 - categoryId.
 - zone.
 
+Todos los indicadores usan reportes vigentes de la bandeja de gestión. El administrador ve todos y el funcionario ve pending, in_review y los asignados activamente a su cuenta. Las fechas de creación son inclusivas, con hora y zona explícitas. categoryId es UUID. El único filtro territorial admitido es `Sin clasificar` mientras no exista zonificación aprobada. Un filtro inválido devuelve 400. Sin coincidencias el resumen contiene ceros y las distribuciones devuelven arreglos vacíos.
+
 ### GET /statistics/summary
 
 ```json
@@ -559,7 +567,7 @@ Filtros opcionales:
 }
 ```
 
-Definiciones propuestas:
+Definiciones de los indicadores:
 
 - pendingReports: estado pending.
 - activeReports: in_review, assigned e in_progress.
