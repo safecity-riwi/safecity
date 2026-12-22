@@ -50,3 +50,47 @@ Las pruebas HTTP se ejecutaron con NestJS en localhost y PostgreSQL en un esquem
 Pendientes de validación humana el alcance de funcionarios, las áreas, la política de comentarios y el modelo de zonas. La referencia local de origin/develop aún no incorporaba las reglas de SC-008 ni la implementación completa de SC-018. Al integrarlas revisar los proveedores de ReportsModule, la herencia del DTO y los permisos del detalle, que siguen siendo más amplios que los de la bandeja para funcionarios.
 
 Se propone abordar en fase 2 la revisión humana de prioridad, asignaciones y reasignaciones con control de concurrencia. En fase 3 quedarían transiciones, historial transaccional, rechazo justificado, resolución con evidencia y cierre. No se probaron esos flujos ni se realizaron integraciones externas en esta fase.
+
+## Fase 2 · Prioridad y asignación
+
+**Fecha** 22 de diciembre de 2026. OpenAI Codex ayudó a revisar el merge de SC-008 y SC-018, diseñar el control de concurrencia, implementar dos operaciones y verificar su comportamiento. La [issue #15](https://github.com/safecity-riwi/safecity/issues/15) continúa en desarrollo.
+
+### Alcance y archivos
+
+Dentro de backend/src/modules/reports se crearon los siguientes archivos.
+
+| Archivo | Función |
+|---|---|
+| application/use-cases/update-report-priority.use-case.ts | Admitir personal de gestión y solicitar el cambio bajo bloqueo. |
+| application/use-cases/assign-report.use-case.ts | Normalizar UUID y limitar al funcionario a la autoasignación. |
+| domain/models/report-assignment.model.ts | Definir datos solicitados y respuesta pública. |
+| domain/policies/report-assignment.policy.ts | Verificar actor, estado y coincidencia de la asignación esperada. |
+| infrastructure/persistence/entities/report-assignment.entity.ts | Mapear la tabla existente y sus tres relaciones. |
+| presentation/dto/report-workflow.dto.ts | Validar entradas y documentar la respuesta. |
+
+Se ampliaron la política de prioridades, el puerto y adaptador de reportes, los errores, el listado y su DTO, el controlador y el módulo. Se actualizaron el README, [OpenAPI](../architecture/openapi.yaml) y el [contrato API](../architecture/api-contracts.md). Evidence sigue consultando la misma tabla.
+
+### Decisiones y límites
+
+- Aplicación provisional de RN-006 y RN-015. Los funcionarios activos con acceso a la bandeja de revisión pueden ajustar la prioridad en in_review. En assigned e in_progress necesitan ser responsables activos. El administrador puede hacerlo en los tres estados. Repetir la prioridad evita la escritura. Las sugerencias permanecen informativas.
+- RN-017 a RN-020. Sin expectedAssignmentId se solicita exclusivamente una asignación inicial. Un reemplazo requiere administrador y el UUID vigente, disponible en la respuesta 201 o en activeAssignmentId del listado administrativo. La ampliación propuesta impide que dos asignaciones iniciales se conviertan en una reasignación accidental. El frontend debe volver a consultar al recibir un conflicto.
+- Un único EntityManager bloquea el reporte, comprueba usuario y rol activos y bloquea la asignación vigente. El destinatario se verifica con bloqueo compartido. Se utiliza la hora de PostgreSQL tras la espera. Solo el error 23505 del índice uq_report_assignments_active_report se traduce en conflicto de unicidad.
+- RN-029 y RN-030. El alta crea una fila activa y un único movimiento in_review a assigned con actor autenticado y comentario fijo. Las notas internas nunca se copian al historial. Se mantiene el filtro ciudadano de fase 1. El reemplazo desactiva la fila anterior con fecha de retiro y crea otra sin cambiar estado. Ambos actualizan updated_at y revierten todos los pasos en caso de fallo.
+
+### Verificaciones realizadas
+
+Se ejecutaron solicitudes HTTP reales contra NestJS local con PostgreSQL aislado en esquemas temporales eliminados al terminar. Se prepararon estados de prueba únicamente en esos esquemas. No se hicieron solicitudes a Cloudinary ni se ejecutaron semillas en la base principal.
+
+| Grupo | Resultado observado |
+|---|---|
+| Prioridad | Administrador y funcionario autorizado recibieron 200. Se verificaron cambios de updated_at, conservación de campos protegidos, misma versión de fila al repetir, historial sin cambios y errores 400, 401, 403, 404 y 409 según entrada, rol y estado. |
+| Asignación | Alta administrativa y autoasignación dieron 201. Se comprobó autoría, estado, movimiento y respuesta sin notas. Se rechazaron campos internos, UUID inválidos, cuentas inactivas o eliminadas, rol deshabilitado, ciudadano y administrador como destinatarios. |
+| Reasignación | Se verificaron assigned e in_progress, conservación de filas, permisos de prioridad y consulta de evidencias antes y después, misma persona, versión vencida y ausencia de transición ficticia. |
+| Concurrencia | Se retuvo el bloqueo del reporte y se observaron dos conexiones independientes esperando en PostgreSQL. Al liberarlo, tanto entre funcionarios como entre administradores se obtuvieron 201 y 409, una fila y un movimiento. |
+| Fallos inducidos | Restricciones temporales provocaron fallos al insertar historial y al crear la asignación de reemplazo. Ambos devolvieron 500 y conservaron el estado previo. Un disparador temporal forzó el índice único real y se obtuvo 409 sin filas parciales. |
+| Regresión | Health, registro, login, creación, edición, detalle, bandejas, historial, sugerencias, filtros y paginación pasaron. Se verificó la consulta de Evidence con cambio de responsable y su esquema multipart. No se repitió la transferencia externa de imágenes. |
+| Documentación y calidad | Swagger generó UUID, enum, booleano, fecha y dos ejemplos de asignación. YAML y referencias locales válidas. Formato, build y lint correctos, tres migraciones aplicadas y auditoría de producción sin vulnerabilidades. |
+
+### Pendientes
+
+Confirmar con el equipo los permisos de revisión, el nuevo campo de concurrencia y qué comentarios serán públicos. En fase 3 quedan las transiciones generales, el rechazo justificado, la resolución condicionada a evidencia y el cierre. El único cambio de estado incorporado en fase 2 es el asociado a la primera asignación.

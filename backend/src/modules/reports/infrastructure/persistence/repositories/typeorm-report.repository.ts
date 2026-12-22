@@ -1,9 +1,27 @@
 import { REPORT_CREATED_COMMENT } from '../../../domain/models/report-status-history.model.js';
+import { UserEntity } from '../../../../users/infrastructure/persistence/entities/user.entity.js';
+import { ReportAssignmentEntity } from '../entities/report-assignment.entity.js';
+import type {
+  AssignmentRequest,
+  ReportAssignment,
+} from '../../../domain/models/report-assignment.model.js';
+import type { ReportPriority } from '../../../domain/types/report-priority.type.js';
+import {
+  canChooseOperator,
+  matchesAssignment,
+} from '../../../domain/policies/report-assignment.policy.js';
+import { canSetPriority } from '../../../domain/policies/report-priority.policy.js';
 import { randomBytes } from 'node:crypto';
 import type { AuthenticatedUser } from '../../../../../common/types/authenticated-user.type.js';
 import type { ReportStatusHistory } from '../../../domain/models/report-status-history.model.js';
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, IsNull, QueryFailedError } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  IsNull,
+  QueryFailedError,
+} from 'typeorm';
 import { CategoryEntity } from '../../../../categories/infrastructure/persistence/entities/category.entity.js';
 import type {
   Report,
@@ -16,6 +34,11 @@ import type {
 } from '../../../application/ports/report.repository.js';
 import {
   InvalidCategoryError,
+  AssignmentConflictError,
+  InvalidOperatorError,
+  PriorityConflictError,
+  ReportAccessDeniedError,
+  ReportNotFoundError,
   ReportNotEditableError,
 } from '../../../application/errors/report.errors.js';
 import { ReportEntity } from '../entities/report.entity.js';
@@ -124,13 +147,156 @@ export class TypeOrmReportRepository implements ReportRepository {
       .offset((page - 1) * limit)
       .limit(limit)
       .getManyAndCount();
+    const assignments =
+      user.role === 'admin' && rows.length
+        ? await this.db.manager.find(ReportAssignmentEntity, {
+            select: { id: true, reportId: true },
+            where: { reportId: In(rows.map((row) => row.id)), isActive: true },
+          })
+        : [];
+    const activeIds = new Map(
+      assignments.map((item) => [item.reportId, item.id]),
+    );
     return {
       data: rows.map((row) => ({
+        activeAssignmentId: activeIds.get(row.id),
         report: this.toDomain(row),
         categoryCode: row.category.code,
       })),
       total,
     };
+  }
+
+  private async enabledUser(manager: EntityManager, id: string, role: string) {
+    return manager
+      .createQueryBuilder(UserEntity, 'u')
+      .innerJoin('u.role', 'role')
+      .select('u.id')
+      .where(
+        'u.id = :id AND u.isActive AND role.isActive AND role.code = :role',
+        { id, role },
+      )
+      .setLock('pessimistic_read')
+      .getOne();
+  }
+
+  private async lockWorkflow(
+    manager: EntityManager,
+    id: string,
+    user: AuthenticatedUser,
+  ) {
+    const report = await manager.findOne(ReportEntity, {
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!report) throw new ReportNotFoundError();
+    if (
+      (user.role !== 'admin' && user.role !== 'operator') ||
+      !(await this.enabledUser(manager, user.id, user.role))
+    )
+      throw new ReportAccessDeniedError();
+    const current = await manager.findOne(ReportAssignmentEntity, {
+      where: { reportId: id, isActive: true, unassignedAt: IsNull() },
+      lock: { mode: 'pessimistic_write' },
+    });
+    return { report, current };
+  }
+
+  updatePriority(
+    id: string,
+    user: AuthenticatedUser,
+    priority: ReportPriority,
+  ) {
+    return this.db.transaction(async (manager) => {
+      const { report, current } = await this.lockWorkflow(manager, id, user);
+      if (!canSetPriority(report.currentStatus))
+        throw new PriorityConflictError();
+      if (
+        user.role === 'operator' &&
+        report.currentStatus !== 'in_review' &&
+        current?.operatorId !== user.id
+      )
+        throw new ReportAccessDeniedError();
+      if (report.priority === priority) return this.toDomain(report);
+      await manager.update(ReportEntity, id, {
+        priority,
+        updatedAt: () => 'clock_timestamp()',
+      });
+      return this.toDomain(await manager.findOneByOrFail(ReportEntity, { id }));
+    });
+  }
+
+  async assign(
+    id: string,
+    user: AuthenticatedUser,
+    input: AssignmentRequest,
+  ): Promise<ReportAssignment> {
+    try {
+      return await this.db.transaction(async (manager) => {
+        const { report, current } = await this.lockWorkflow(manager, id, user);
+        if (!canChooseOperator(user.role, user.id, input))
+          throw new ReportAccessDeniedError();
+        if (!matchesAssignment(report.currentStatus, current, input))
+          throw new AssignmentConflictError();
+        if (!(await this.enabledUser(manager, input.operatorId, 'operator')))
+          throw new InvalidOperatorError();
+
+        if (current) {
+          await manager.update(ReportAssignmentEntity, current.id, {
+            isActive: false,
+            unassignedAt: () => 'clock_timestamp()',
+          });
+        }
+        // NOW() puede ser anterior a la espera por el bloqueo del reporte.
+        await manager.insert(ReportAssignmentEntity, {
+          reportId: id,
+          operatorId: input.operatorId,
+          assignedById: user.id,
+          notes: input.notes ?? null,
+          assignedAt: () => 'clock_timestamp()',
+          isActive: true,
+        });
+        await manager.update(ReportEntity, id, {
+          ...(current ? {} : { currentStatus: 'assigned' as const }),
+          updatedAt: () => 'clock_timestamp()',
+        });
+        if (!current) {
+          await manager.insert(ReportStatusHistoryEntity, {
+            reportId: id,
+            changedById: user.id,
+            previousStatus: 'in_review',
+            newStatus: 'assigned',
+            createdAt: () => 'clock_timestamp()',
+            comment: 'Funcionario asignado al reporte',
+          });
+        }
+        const assignment = await manager.findOneByOrFail(
+          ReportAssignmentEntity,
+          { reportId: id, isActive: true },
+        );
+        const { reportId, operatorId, isActive, assignedAt } = assignment;
+        return {
+          id: assignment.id,
+          reportId,
+          operatorId,
+          isActive,
+          assignedAt,
+        };
+      });
+    } catch (error) {
+      if (error instanceof QueryFailedError) {
+        const driver = error.driverError as {
+          code?: string;
+          constraint?: string;
+        };
+        if (
+          driver.code === '23505' &&
+          driver.constraint === 'uq_report_assignments_active_report'
+        )
+          throw new AssignmentConflictError();
+      }
+      throw error;
+    }
   }
 
   async findVisibleHistory(id: string, user: AuthenticatedUser) {

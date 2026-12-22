@@ -390,6 +390,8 @@ Posibles errores:
 
 ### PATCH /reports/:id/priority
 
+En fase 2 se propone permitir cambios en in_review al personal de revisión y en assigned o in_progress al funcionario asignado. El administrador puede cambiar la prioridad en esos tres estados. Repetir el valor devuelve 200 sin escritura. Otro estado devuelve 409. No se cambia el historial.
+
 DTO: UpdateReportPriorityDto.
 
 ```json
@@ -424,6 +426,8 @@ Reglas:
 - El actor y la fecha serán registrados por el servidor.
 
 Una reasignación deberá desactivar la asignación anterior y crear la nueva dentro de la misma transacción.
+
+**Ampliación propuesta para SC-019.** Sin `expectedAssignmentId` el POST solo intenta la primera asignación en in_review. Un funcionario solo puede elegirse a sí mismo. Dos intentos iniciales no deben interpretarse como una reasignación. Por ello, para reemplazar a un responsable en assigned o in_progress el administrador debe añadir `expectedAssignmentId` con el UUID de la asignación vigente. Puede obtenerlo del id de la respuesta 201 o de `activeAssignmentId` en su listado GET /reports. Una asignación ausente, duplicada o desactualizada produce 409. Volver a consultar antes de decidir si se reintenta.
 
 ### GET /reports/:id/history
 

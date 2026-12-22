@@ -239,3 +239,13 @@ Prueba `GET /reports?page=1&limit=20&status=pending&priority=medium`. Puedes añ
 En Swagger usa por ejemplo `fromDate=2026-12-01T00:00:00-05:00` y `toDate=2026-12-22T23:59:59.999-05:00`. Ambos extremos son inclusivos sobre la fecha de creación. Se requieren fecha, hora con segundos y zona Z o desplazamiento explícito. Se admiten hasta tres decimales de segundo. Un intervalo invertido devuelve 400. No se acepta zona geográfica.
 
 La respuesta de gestión añade `suggestedPriority` y `suggestedArea`. Un hueco puede tener prioridad vigente medium y sugerencia high para Obras Públicas. Una categoría desconocida conserva el valor vigente y muestra «Revisión manual». Estas consultas no cambian datos. Para ampliar, consulta el [registro de fase 1](../docs/ai-usage/SC-019-report-workflow.md).
+
+### SC-019 · Prioridad y asignaciones, fase 2
+
+En Swagger usa las operaciones de Reports con JWT. Para la primera asignación necesitas un caso existente en `in_review` de un entorno de pruebas. Los casos nuevos empiezan en `pending` y la transición general corresponde a la fase 3.
+
+1. En `PATCH /reports/{id}/priority` envía `{"priority":"high"}`. Elige low, medium, high o critical. En revisión pueden actuar el administrador y el funcionario autorizado. En assigned e in_progress solo el administrador o el funcionario asignado. Repetir el valor devuelve 200 y conserva updatedAt.
+2. En `POST /reports/{id}/assignments` elige el ejemplo inicial. Sustituye operatorId por un UUID de funcionario activo. El administrador elige el destinatario y el funcionario solo puede elegirse a sí mismo. Omite expectedAssignmentId. Las notas opcionales son internas. La respuesta 201 contiene el id de la asignación. El reporte pasa a assigned.
+3. Para reasignar en assigned o in_progress, usa el ejemplo de reasignación con sesión administrativa. Envía otro operatorId y el expectedAssignmentId de la fila vigente. Se obtiene del id anterior o de activeAssignmentId en GET /reports como administrador. Ante 409 consulta de nuevo el reporte y revisa el responsable antes de reintentar. La reasignación conserva el estado.
+
+La validación de prioridad por estado y la ampliación para detectar solicitudes desactualizadas están pendientes de acuerdo del equipo. Consulta el [registro de fase 2](../docs/ai-usage/SC-019-report-workflow.md).

@@ -1,3 +1,7 @@
+import type {
+  AssignmentRequest,
+  ReportAssignment,
+} from '../../domain/models/report-assignment.model.js';
 import type { AuthenticatedUser } from '../../../../common/types/authenticated-user.type.js';
 import type { ReportPriority } from '../../domain/types/report-priority.type.js';
 import type { ReportStatusHistory } from '../../domain/models/report-status-history.model.js';
@@ -23,11 +27,25 @@ export interface AdminReportQuery extends ReportQuery {
 }
 
 export interface ReportRepository {
+  assign(
+    id: string,
+    user: AuthenticatedUser,
+    input: AssignmentRequest,
+  ): Promise<ReportAssignment>;
+  updatePriority(
+    id: string,
+    user: AuthenticatedUser,
+    priority: ReportPriority,
+  ): Promise<Report>;
   findForManagement(
     user: AuthenticatedUser,
     query: AdminReportQuery,
   ): Promise<{
-    data: { report: Report; categoryCode: string }[];
+    data: {
+      report: Report;
+      categoryCode: string;
+      activeAssignmentId?: string;
+    }[];
     total: number;
   }>;
   findVisibleHistory(

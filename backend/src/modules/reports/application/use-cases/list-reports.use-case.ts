@@ -19,8 +19,11 @@ export class ListReportsUseCase {
       throw new InvalidReportDateRangeError();
     const { data, total } = await this.reports.findForManagement(user, query);
     return {
-      data: data.map(({ report, categoryCode }) => ({
+      data: data.map(({ report, categoryCode, activeAssignmentId }) => ({
         ...report,
+        ...(activeAssignmentId && user.role === 'admin'
+          ? { activeAssignmentId }
+          : {}),
         ...suggestPriority(categoryCode, report.priority),
       })),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },

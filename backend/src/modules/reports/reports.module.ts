@@ -1,3 +1,6 @@
+import { ReportAssignmentEntity } from './infrastructure/persistence/entities/report-assignment.entity.js';
+import { AssignReportUseCase } from './application/use-cases/assign-report.use-case.js';
+import { UpdateReportPriorityUseCase } from './application/use-cases/update-report-priority.use-case.js';
 import { Module } from '@nestjs/common';
 import { ListReportsUseCase } from './application/use-cases/list-reports.use-case.js';
 import { GetReportHistoryUseCase } from './application/use-cases/get-report-history.use-case.js';
@@ -17,12 +20,28 @@ import { ReportsController } from './presentation/controllers/reports.controller
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ReportEntity, ReportStatusHistoryEntity]),
+    TypeOrmModule.forFeature([
+      ReportEntity,
+      ReportStatusHistoryEntity,
+      ReportAssignmentEntity,
+    ]),
   ],
   controllers: [ReportsController],
   exports: [REPORT_REPOSITORY],
   providers: [
     { provide: REPORT_REPOSITORY, useClass: TypeOrmReportRepository },
+    {
+      provide: AssignReportUseCase,
+      useFactory: (reports: ReportRepository) =>
+        new AssignReportUseCase(reports),
+      inject: [REPORT_REPOSITORY],
+    },
+    {
+      provide: UpdateReportPriorityUseCase,
+      useFactory: (reports: ReportRepository) =>
+        new UpdateReportPriorityUseCase(reports),
+      inject: [REPORT_REPOSITORY],
+    },
     {
       provide: ListReportsUseCase,
       useFactory: (reports: ReportRepository) =>

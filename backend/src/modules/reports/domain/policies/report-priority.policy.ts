@@ -1,4 +1,11 @@
 import type { ReportPriority } from '../types/report-priority.type.js';
+import type { ReportStatus } from '../types/report-status.type.js';
+
+export function canSetPriority(status: ReportStatus) {
+  return (
+    status === 'in_review' || status === 'assigned' || status === 'in_progress'
+  );
+}
 
 interface Suggestion {
   suggestedPriority: ReportPriority;

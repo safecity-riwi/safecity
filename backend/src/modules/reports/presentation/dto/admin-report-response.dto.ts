@@ -1,4 +1,4 @@
-import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
   REPORT_PRIORITIES,
   type ReportPriority,
@@ -13,6 +13,11 @@ import {
 } from './report-response.dto.js';
 
 export class AdminReportResponseDto extends ReportResponseDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Solo para administradores cuando hay una asignación activa.',
+  })
+  activeAssignmentId?: string;
   @ApiProperty({ example: 'Hueco en la carrera 43 con calle 72, Barranquilla' })
   declare title: string;
   @ApiProperty({ enum: [...REPORT_PRIORITIES], example: 'high' })

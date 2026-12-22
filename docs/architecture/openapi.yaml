@@ -402,6 +402,7 @@ paths:
       tags: [Reports]
       summary: Cambiar prioridad
       operationId: updateReportPriority
+      description: En in_review puede editar el personal de revisión. En assigned o in_progress se requiere administrador o funcionario asignado. Repetir la prioridad conserva updatedAt.
       x-roles: [operator, admin]
       requestBody:
         required: true
@@ -424,6 +425,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /reports/{id}/assignments:
     parameters:
@@ -433,6 +436,10 @@ paths:
       tags: [Reports]
       summary: Asignar operador responsable
       operationId: assignReport
+      description: >
+        En in_review el administrador asigna o el funcionario se autoasigna sin expectedAssignmentId.
+        En assigned e in_progress solo el administrador puede reasignar y debe enviar
+        expectedAssignmentId. Un responsable duplicado o una versión anterior genera 409.
       x-roles: [operator, admin]
       requestBody:
         required: true
@@ -1158,6 +1165,11 @@ components:
           format: uuid
         notes:
           type: string
+          example: Revisar el alumbrado en la calle 72.
+        expectedAssignmentId:
+          type: string
+          format: uuid
+          description: Identificador de la asignación activa que se va a reemplazar. Omitir en la primera asignación.
 
     Report:
       type: object
@@ -1328,6 +1340,10 @@ components:
               - type: object
                 required: [suggestedPriority, suggestedArea]
                 properties:
+                  activeAssignmentId:
+                    type: string
+                    format: uuid
+                    description: Solo para el administrador cuando existe una asignación activa.
                   suggestedPriority:
                     $ref: '#/components/schemas/ReportPriority'
                   suggestedArea:

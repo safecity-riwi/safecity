@@ -4,3 +4,6 @@ export class ReportNotEditableError extends Error {}
 export class InvalidCategoryError extends Error {}
 export class EmptyReportUpdateError extends Error {}
 export class InvalidReportDateRangeError extends Error {}
+export class InvalidOperatorError extends Error {}
+export class AssignmentConflictError extends Error {}
+export class PriorityConflictError extends Error {}
