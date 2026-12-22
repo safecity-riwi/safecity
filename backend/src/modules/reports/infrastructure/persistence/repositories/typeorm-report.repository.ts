@@ -1,4 +1,7 @@
+import { REPORT_CREATED_COMMENT } from '../../../domain/models/report-status-history.model.js';
 import { randomBytes } from 'node:crypto';
+import type { AuthenticatedUser } from '../../../../../common/types/authenticated-user.type.js';
+import type { ReportStatusHistory } from '../../../domain/models/report-status-history.model.js';
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull, QueryFailedError } from 'typeorm';
 import { CategoryEntity } from '../../../../categories/infrastructure/persistence/entities/category.entity.js';
@@ -9,6 +12,7 @@ import type {
 import type {
   ReportRepository,
   ReportQuery,
+  AdminReportQuery,
 } from '../../../application/ports/report.repository.js';
 import {
   InvalidCategoryError,
@@ -47,7 +51,7 @@ export class TypeOrmReportRepository implements ReportRepository {
             changedById: reporterId,
             previousStatus: null,
             newStatus: row.currentStatus,
-            comment: 'Reporte creado por el ciudadano',
+            comment: REPORT_CREATED_COMMENT,
           });
           return this.toDomain(await reports.findOneByOrFail({ id: row.id }));
         });
@@ -80,6 +84,73 @@ export class TypeOrmReportRepository implements ReportRepository {
     return row
       ? { reporterId: row.reporterId, report: this.toDomain(row) }
       : null;
+  }
+
+  private visibleReports(user: AuthenticatedUser) {
+    const query = this.db
+      .getRepository(ReportEntity)
+      .createQueryBuilder('report');
+    if (user.role === 'citizen')
+      query.andWhere('report.reporterId = :owner', { owner: user.id });
+    if (user.role === 'operator') {
+      // EXISTS evita multiplicar reportes por las asignaciones históricas.
+      query.andWhere(
+        `(report.currentStatus IN (:...openStatuses) OR EXISTS (
+        SELECT 1 FROM report_assignments a
+        WHERE a.report_id = report.id AND a.operator_id = :operator
+          AND a.is_active AND a.unassigned_at IS NULL
+      ))`,
+        { openStatuses: ['pending', 'in_review'], operator: user.id },
+      );
+    }
+    return query;
+  }
+
+  async findForManagement(user: AuthenticatedUser, filters: AdminReportQuery) {
+    const { page, limit, status, priority, categoryId, fromDate, toDate } =
+      filters;
+    const query = this.visibleReports(user)
+      .innerJoin('report.category', 'category')
+      .addSelect(['category.id', 'category.code']);
+    if (status) query.andWhere('report.currentStatus = :status', { status });
+    if (priority) query.andWhere('report.priority = :priority', { priority });
+    if (categoryId)
+      query.andWhere('report.categoryId = :categoryId', { categoryId });
+    if (fromDate) query.andWhere('report.createdAt >= :fromDate', { fromDate });
+    if (toDate) query.andWhere('report.createdAt <= :toDate', { toDate });
+    const [rows, total] = await query
+      .orderBy('report.createdAt', 'DESC')
+      .addOrderBy('report.id', 'DESC')
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .getManyAndCount();
+    return {
+      data: rows.map((row) => ({
+        report: this.toDomain(row),
+        categoryCode: row.category.code,
+      })),
+      total,
+    };
+  }
+
+  async findVisibleHistory(id: string, user: AuthenticatedUser) {
+    const rows = await this.visibleReports(user)
+      .andWhere('report.id = :id', { id })
+      .leftJoin(
+        ReportStatusHistoryEntity,
+        'history',
+        'history.reportId = report.id',
+      )
+      .select('history.previousStatus', 'previousStatus')
+      .addSelect('history.newStatus', 'newStatus')
+      .addSelect('history.comment', 'comment')
+      .addSelect('history.createdAt', 'createdAt')
+      .orderBy('history.createdAt', 'ASC')
+      .addOrderBy('history.id', 'ASC')
+      .getRawMany<ReportStatusHistory | { newStatus: null }>();
+    if (!rows.length) return null;
+    // LEFT JOIN conserva un reporte visible aunque aún no tenga movimientos.
+    return rows.filter((row) => row.newStatus !== null);
   }
 
   async findByReporterId(

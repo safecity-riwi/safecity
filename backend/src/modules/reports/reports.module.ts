@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { ListReportsUseCase } from './application/use-cases/list-reports.use-case.js';
+import { GetReportHistoryUseCase } from './application/use-cases/get-report-history.use-case.js';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ReportEntity } from './infrastructure/persistence/entities/report.entity.js';
 import { ReportStatusHistoryEntity } from './infrastructure/persistence/entities/report-status-history.entity.js';
@@ -20,6 +22,18 @@ import { ReportsController } from './presentation/controllers/reports.controller
   controllers: [ReportsController],
   providers: [
     { provide: REPORT_REPOSITORY, useClass: TypeOrmReportRepository },
+    {
+      provide: ListReportsUseCase,
+      useFactory: (reports: ReportRepository) =>
+        new ListReportsUseCase(reports),
+      inject: [REPORT_REPOSITORY],
+    },
+    {
+      provide: GetReportHistoryUseCase,
+      useFactory: (reports: ReportRepository) =>
+        new GetReportHistoryUseCase(reports),
+      inject: [REPORT_REPOSITORY],
+    },
     {
       provide: CreateReportUseCase,
       useFactory: (reports: ReportRepository) =>

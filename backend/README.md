@@ -218,3 +218,16 @@ Usa **Authorize** con el token de un ciudadano. Las rutas usan el prefijo `/api/
 5. Como propietario, prueba `PATCH /reports/{id}` con `{"addressReference":"Frente a la entrada norte del parque"}`. Solo se admite mientras el estado sea `pending`.
 
 Los datos inválidos y las categorías no disponibles al guardar producen 400. La falta de autenticación produce 401, el acceso denegado 403, un recurso inexistente 404 y un conflicto de estado 409.
+
+### SC-019 · Gestión de reportes, fase 1
+
+En Swagger (`/docs`), usa Authorize con una sesión vigente. Las rutas siguientes llevan el prefijo `/api/v1`.
+
+- `GET /reports` lista los reportes vigentes para el administrador. Según la propuesta RN-006, el funcionario ve los pendientes, los que están en revisión y los que tienen una asignación activa a su nombre. El ciudadano recibe 403.
+- `GET /reports/{id}/history` entrega un arreglo cronológico al ciudadano propietario y al personal autorizado con el mismo alcance de la bandeja. El primer estado anterior es nulo. El ciudadano recibe únicamente el comentario estándar de creación y los demás comentarios se ocultan con null. El detalle de SC-017 conserva sus permisos anteriores.
+
+Prueba `GET /reports?page=1&limit=20&status=pending&priority=medium`. Puedes añadir `categoryId` con el UUID de una categoría. La página comienza en 1, el tamaño predeterminado es 20 y el máximo es 100. Los filtros se combinan y se aplican antes de contar. El orden es fecha de creación e identificador descendentes.
+
+En Swagger usa por ejemplo `fromDate=2026-12-01T00:00:00-05:00` y `toDate=2026-12-22T23:59:59.999-05:00`. Ambos extremos son inclusivos sobre la fecha de creación. Se requieren fecha, hora con segundos y zona Z o desplazamiento explícito. Se admiten hasta tres decimales de segundo. Un intervalo invertido devuelve 400. No se acepta zona geográfica.
+
+La respuesta de gestión añade `suggestedPriority` y `suggestedArea`. Un hueco puede tener prioridad vigente medium y sugerencia high para Obras Públicas. Una categoría desconocida conserva el valor vigente y muestra «Revisión manual». Estas consultas no cambian datos. Para ampliar, consulta el [registro de fase 1](../docs/ai-usage/SC-019-report-workflow.md).

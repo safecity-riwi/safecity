@@ -1,3 +1,10 @@
+import { ListReportsUseCase } from '../../application/use-cases/list-reports.use-case.js';
+import { GetReportHistoryUseCase } from '../../application/use-cases/get-report-history.use-case.js';
+import { AdminReportQueryDto } from '../dto/admin-report-query.dto.js';
+import {
+  PaginatedAdminReportsDto,
+  ReportHistoryResponseDto,
+} from '../dto/admin-report-response.dto.js';
 import {
   Controller,
   UseGuards,
@@ -15,6 +22,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiTags,
+  ApiParam,
   ApiBearerAuth,
   ApiOperation,
   ApiCreatedResponse,
@@ -40,6 +48,7 @@ import {
   ReportNotEditableError,
   InvalidCategoryError,
   EmptyReportUpdateError,
+  InvalidReportDateRangeError,
 } from '../../application/errors/report.errors.js';
 import { CreateReportDto, UpdateReportDto } from '../dto/create-report.dto.js';
 import { ReportQueryDto } from '../dto/report-query.dto.js';
@@ -59,6 +68,8 @@ import {
 @Controller('reports')
 export class ReportsController {
   constructor(
+    private readonly management: ListReportsUseCase,
+    private readonly history: GetReportHistoryUseCase,
     private readonly create: CreateReportUseCase,
     private readonly list: ListMyReportsUseCase,
     private readonly get: GetReportUseCase,
@@ -89,6 +100,54 @@ export class ReportsController {
     @Query() query: ReportQueryDto,
   ) {
     return this.list.execute(user.id, query);
+  }
+
+  @Get()
+  @Roles('operator', 'admin')
+  @ApiOperation({
+    summary: 'Consultar reportes para gestión',
+    description:
+      'Administrador: todos los vigentes. Funcionario: pendientes, en revisión o con asignación activa propia. Fechas de creación inclusivas con zona horaria. Las sugerencias no modifican el reporte.',
+  })
+  @ApiOkResponse({ type: PaginatedAdminReportsDto })
+  @ApiBadRequestResponse({
+    description: 'Filtros, paginación o intervalo inválidos',
+  })
+  async listReports(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: AdminReportQueryDto,
+  ) {
+    try {
+      return await this.management.execute(user, query);
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
+  @Get(':id/history')
+  @Roles('citizen', 'operator', 'admin')
+  @ApiOperation({
+    summary: 'Consultar historial cronológico',
+    description:
+      'Disponible para el propietario y el personal con acceso en la bandeja de gestión.',
+  })
+  @ApiParam({
+    name: 'id',
+    type: String,
+    format: 'uuid',
+    description: 'Identificador del reporte',
+  })
+  @ApiOkResponse({ type: [ReportHistoryResponseDto] })
+  @ApiNotFoundResponse({ description: 'Reporte no encontrado' })
+  async getHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    try {
+      return await this.history.execute(id, user);
+    } catch (error) {
+      this.handleError(error);
+    }
   }
 
   @Get(':id')
@@ -127,6 +186,8 @@ export class ReportsController {
   }
 
   private handleError(error: unknown): never {
+    if (error instanceof InvalidReportDateRangeError)
+      throw new BadRequestException('fromDate no puede ser posterior a toDate');
     if (error instanceof ReportNotFoundError)
       throw new NotFoundException('Reporte no encontrado');
     if (error instanceof ReportAccessDeniedError)

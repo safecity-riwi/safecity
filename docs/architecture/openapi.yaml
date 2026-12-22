@@ -254,6 +254,11 @@ paths:
       tags: [Reports]
       summary: Consultar reportes para gestión
       operationId: getReports
+      description: >
+        El administrador consulta todos los reportes vigentes. El funcionario
+        consulta pendientes, en revisión o con asignación activa propia (propuesta RN-006).
+        Fechas de creación inclusivas con zona horaria y hasta tres decimales de segundo.
+        Las sugerencias son informativas y no cambian la prioridad almacenada.
       x-roles: [operator, admin]
       parameters:
         - $ref: '#/components/parameters/Page'
@@ -261,7 +266,6 @@ paths:
         - $ref: '#/components/parameters/StatusFilter'
         - $ref: '#/components/parameters/PriorityFilter'
         - $ref: '#/components/parameters/CategoryFilter'
-        - $ref: '#/components/parameters/ZoneFilter'
         - $ref: '#/components/parameters/FromDate'
         - $ref: '#/components/parameters/ToDate'
       responses:
@@ -270,7 +274,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedReports'
+                $ref: '#/components/schemas/PaginatedAdminReports'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -462,7 +466,10 @@ paths:
       tags: [Reports]
       summary: Consultar historial del reporte
       operationId: getReportHistory
-      description: Requiere propiedad o permisos de gestión.
+      description: >
+        Historial cronológico para el ciudadano propietario o personal con acceso
+        en la bandeja de gestión. El ciudadano solo recibe el comentario estándar
+        de creación. Los demás comentarios se devuelven como null para ese rol.
       responses:
         '200':
           description: Historial de estados
@@ -472,6 +479,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ReportHistory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1212,6 +1221,27 @@ components:
         totalPages:
           type: integer
           minimum: 0
+
+    PaginatedAdminReports:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Report'
+              - type: object
+                required: [suggestedPriority, suggestedArea]
+                properties:
+                  suggestedPriority:
+                    $ref: '#/components/schemas/ReportPriority'
+                  suggestedArea:
+                    type: string
+                    description: Área simulada o Revisión manual para categorías desconocidas.
+                    example: Obras Públicas
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
 
     PaginatedReports:
       type: object
