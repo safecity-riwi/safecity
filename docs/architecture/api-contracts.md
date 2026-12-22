@@ -362,24 +362,17 @@ DTO: ChangeReportStatusDto.
 }
 ```
 
-Estados propuestos:
+| Desde | Hacia | Permiso y condición |
+|---|---|---|
+| pending | in_review | Funcionario de revisión o administrador |
+| in_review | rejected | Mismos roles, motivo público obligatorio sin contar espacios |
+| assigned | in_progress | Funcionario asignado o administrador |
+| in_progress | resolved | Funcionario asignado o administrador, con evidencia resolution |
+| resolved | closed | Administrador, previa comprobación de evidencia y finalización de la asignación |
 
-- pending.
-- in_review.
-- assigned.
-- in_progress.
-- resolved.
-- rejected.
-- closed.
+El paso de in_review a assigned solo se realiza mediante POST de asignaciones. No hay reaperturas ni repeticiones. Se conserva una asignación activa desde assigned hasta el cierre. La evidencia debe estar registrada en el mismo reporte. Se confirma el historial junto con el estado y se publica un evento interno posterior a la confirmación para SC-020.
 
-Reglas:
-
-- Validar las transiciones permitidas.
-- Verificar permisos del funcionario.
-- Registrar el cambio en el historial.
-- Exigir justificación para el rechazo.
-- Exigir evidencia previamente almacenada para la resolución.
-- Generar una notificación cuando corresponda.
+El propietario ve el comentario inicial estándar, el motivo de rechazo y el comentario de resolución. No incluir datos internos en esos textos. Los demás comentarios se devuelven como null al ciudadano. Las notas de asignación no forman parte del historial.
 
 Posibles errores:
 
@@ -389,6 +382,8 @@ Posibles errores:
 - 409: transición no permitida o requisito de resolución incumplido.
 
 ### PATCH /reports/:id/priority
+
+En fase 2 se propone permitir cambios en in_review al personal de revisión y en assigned o in_progress al funcionario asignado. El administrador puede cambiar la prioridad en esos tres estados. Repetir el valor devuelve 200 sin escritura. Otro estado devuelve 409. No se cambia el historial.
 
 DTO: UpdateReportPriorityDto.
 
@@ -424,6 +419,8 @@ Reglas:
 - El actor y la fecha serán registrados por el servidor.
 
 Una reasignación deberá desactivar la asignación anterior y crear la nueva dentro de la misma transacción.
+
+**Ampliación propuesta para SC-019.** Sin `expectedAssignmentId` el POST solo intenta la primera asignación en in_review. Un funcionario solo puede elegirse a sí mismo. Dos intentos iniciales no deben interpretarse como una reasignación. Por ello, para reemplazar a un responsable en assigned o in_progress el administrador debe añadir `expectedAssignmentId` con el UUID de la asignación vigente. Puede obtenerlo del id de la respuesta 201 o de `activeAssignmentId` en su listado GET /reports. Una asignación ausente, duplicada o desactualizada produce 409. Volver a consultar antes de decidir si se reintenta.
 
 ### GET /reports/:id/history
 

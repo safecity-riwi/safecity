@@ -1,5 +1,11 @@
+export class MissingRejectionReasonError extends Error {}
+export class StatusConflictError extends Error {}
 export class ReportNotFoundError extends Error {}
 export class ReportAccessDeniedError extends Error {}
 export class ReportNotEditableError extends Error {}
 export class InvalidCategoryError extends Error {}
 export class EmptyReportUpdateError extends Error {}
+export class InvalidReportDateRangeError extends Error {}
+export class InvalidOperatorError extends Error {}
+export class AssignmentConflictError extends Error {}
+export class PriorityConflictError extends Error {}

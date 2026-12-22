@@ -254,6 +254,11 @@ paths:
       tags: [Reports]
       summary: Consultar reportes para gestión
       operationId: getReports
+      description: >
+        El administrador consulta todos los reportes vigentes. El funcionario
+        consulta pendientes, en revisión o con asignación activa propia (propuesta RN-006).
+        Fechas de creación inclusivas con zona horaria y hasta tres decimales de segundo.
+        Las sugerencias son informativas y no cambian la prioridad almacenada.
       x-roles: [operator, admin]
       parameters:
         - $ref: '#/components/parameters/Page'
@@ -261,7 +266,6 @@ paths:
         - $ref: '#/components/parameters/StatusFilter'
         - $ref: '#/components/parameters/PriorityFilter'
         - $ref: '#/components/parameters/CategoryFilter'
-        - $ref: '#/components/parameters/ZoneFilter'
         - $ref: '#/components/parameters/FromDate'
         - $ref: '#/components/parameters/ToDate'
       responses:
@@ -270,7 +274,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedReports'
+                $ref: '#/components/schemas/PaginatedAdminReports'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -365,7 +369,13 @@ paths:
       summary: Cambiar estado del reporte
       operationId: changeReportStatus
       x-roles: [operator, admin]
-      description: Valida transición, permisos y requisitos de resolución.
+      description: >
+        Funcionario autorizado o administrador para pending a in_review e
+        in_review a rejected. La asignación requiere POST de asignaciones.
+        El funcionario asignado o administrador puede pasar de assigned a
+        in_progress y de in_progress a resolved. Solo el administrador puede
+        cerrar desde resolved. Resolver y cerrar requieren evidencia de
+        resolución del mismo reporte. El cierre finaliza la asignación.
       requestBody:
         required: true
         content:
@@ -398,6 +408,7 @@ paths:
       tags: [Reports]
       summary: Cambiar prioridad
       operationId: updateReportPriority
+      description: En in_review puede editar el personal de revisión. En assigned o in_progress se requiere administrador o funcionario asignado. Repetir la prioridad conserva updatedAt.
       x-roles: [operator, admin]
       requestBody:
         required: true
@@ -420,6 +431,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /reports/{id}/assignments:
     parameters:
@@ -429,6 +442,10 @@ paths:
       tags: [Reports]
       summary: Asignar operador responsable
       operationId: assignReport
+      description: >
+        En in_review el administrador asigna o el funcionario se autoasigna sin expectedAssignmentId.
+        En assigned e in_progress solo el administrador puede reasignar y debe enviar
+        expectedAssignmentId. Un responsable duplicado o una versión anterior genera 409.
       x-roles: [operator, admin]
       requestBody:
         required: true
@@ -462,7 +479,10 @@ paths:
       tags: [Reports]
       summary: Consultar historial del reporte
       operationId: getReportHistory
-      description: Requiere propiedad o permisos de gestión.
+      description: >
+        Historial cronológico para el ciudadano propietario o personal con acceso
+        en la bandeja de gestión. El ciudadano recibe el comentario estándar
+        de creación y los comentarios de rechazo y resolución. Los demás son null para ese rol.
       responses:
         '200':
           description: Historial de estados
@@ -472,6 +492,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ReportHistory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1129,7 +1151,8 @@ components:
           $ref: '#/components/schemas/ReportStatus'
         comment:
           type: string
-          description: Obligatorio cuando el estado es rejected.
+          description: Público en rejected y resolved. Obligatorio y no vacío en rejected. Interno para los demás cambios.
+          example: Reporte recibido para revisión.
 
     UpdateReportPriorityDto:
       type: object
@@ -1149,6 +1172,11 @@ components:
           format: uuid
         notes:
           type: string
+          example: Revisar el alumbrado en la calle 72.
+        expectedAssignmentId:
+          type: string
+          format: uuid
+          description: Identificador de la asignación activa que se va a reemplazar. Omitir en la primera asignación.
 
     Report:
       type: object
@@ -1306,6 +1334,31 @@ components:
         totalPages:
           type: integer
           minimum: 0
+
+    PaginatedAdminReports:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Report'
+              - type: object
+                required: [suggestedPriority, suggestedArea]
+                properties:
+                  activeAssignmentId:
+                    type: string
+                    format: uuid
+                    description: Solo para el administrador cuando existe una asignación activa.
+                  suggestedPriority:
+                    $ref: '#/components/schemas/ReportPriority'
+                  suggestedArea:
+                    type: string
+                    description: Área simulada o Revisión manual para categorías desconocidas.
+                    example: Obras Públicas
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
 
     PaginatedReports:
       type: object
