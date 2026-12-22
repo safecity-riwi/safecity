@@ -659,6 +659,7 @@ paths:
       tags: [Notifications]
       summary: Consultar notificaciones propias
       operationId: getNotifications
+      description: Solo avisos propios, por fecha e identificador descendentes.
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
@@ -678,6 +679,27 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /notifications/unread-count:
+    get:
+      tags: [Notifications]
+      operationId: countUnreadNotifications
+      summary: Contar avisos propios sin leer
+      responses:
+        '200':
+          description: Total sin leer, independiente de la página
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unreadCount]
+                properties:
+                  unreadCount:
+                    type: integer
+                    minimum: 0
+                    example: 2
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /notifications/{id}/read:
     parameters:
       - $ref: '#/components/parameters/ResourceId'
@@ -694,6 +716,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Notification'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -706,6 +730,7 @@ paths:
       tags: [Statistics]
       summary: Consultar indicadores generales
       operationId: getStatisticsSummary
+      description: Reportes vigentes del alcance de gestión. Sin coincidencias se devuelven cinco ceros.
       x-roles: [operator, admin]
       parameters:
         - $ref: '#/components/parameters/FromDate'
@@ -785,6 +810,7 @@ paths:
       tags: [Statistics]
       summary: Consultar reportes agrupados por zona
       operationId: getStatisticsByZone
+      description: Devuelve un grupo Sin clasificar para los reportes visibles o un arreglo vacío.
       x-roles: [operator, admin]
       parameters:
         - $ref: '#/components/parameters/FromDate'
@@ -862,9 +888,10 @@ components:
     ZoneFilter:
       name: zone
       in: query
-      description: Pendiente de aprobación del modelo de zonas.
+      description: Sin clasificación territorial aprobada. Omitir o usar el único grupo disponible.
       schema:
         type: string
+        enum: ['Sin clasificar']
 
     FromDate:
       name: fromDate
@@ -1300,8 +1327,13 @@ components:
 
     Notification:
       type: object
-      required: [id, reportId, title, message, isRead, createdAt]
+      required: [id, reportId, title, message, isRead, createdAt, readAt]
       properties:
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Fecha de primera lectura o null para avisos sin leer.
         id:
           type: string
           format: uuid
